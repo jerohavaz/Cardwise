@@ -20,10 +20,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -48,6 +51,7 @@ private fun FieldContainer(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     isError: Boolean = false,
+    contentType: ContentType? = null,
 ) {
     val colors = CardwiseTheme.colors
     val shape = CardwiseTheme.shapes.lg
@@ -60,7 +64,7 @@ private fun FieldContainer(
         keyboardOptions = keyboardOptions,
         keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
-        modifier = modifier,
+        modifier = if (contentType == null) modifier else modifier.semantics { this.contentType = contentType },
         decorationBox = { innerTextField ->
             Row(
                 modifier = Modifier
@@ -124,6 +128,7 @@ fun SearchField(
  * Note: label spacing is not from Figma yet and still needs to be checked.
  *
  * @param isError shows a red border, e.g. when the backend rejected the value
+ * @param contentType what the field holds, e.g. an email address, so the system can offer saved values
  * @param onDone called when the user presses "Done" on the keyboard
  */
 @Composable
@@ -136,6 +141,7 @@ fun CardwiseTextField(
     isPassword: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     isError: Boolean = false,
+    contentType: ContentType? = null,
     onDone: (() -> Unit)? = null,
 ) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -155,6 +161,7 @@ fun CardwiseTextField(
             },
             visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
             isError = isError,
+            contentType = contentType,
         )
     }
 }
