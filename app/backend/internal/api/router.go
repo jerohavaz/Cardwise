@@ -10,6 +10,8 @@ import (
 	exampleservice "cardwise/backend/internal/example/service"
 	identityhttp "cardwise/backend/internal/identity/http"
 	identityservice "cardwise/backend/internal/identity/service"
+	inventoryhttp "cardwise/backend/internal/inventory/http"
+	inventoryservice "cardwise/backend/internal/inventory/service"
 	"cardwise/backend/internal/token"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -24,6 +26,7 @@ func Router(
 	verifier *token.Verifier,
 	logger *zap.Logger,
 	catalogService *catalogservice.Service,
+	inventoryService *inventoryservice.Service,
 	docsEnabled bool,
 ) http.Handler {
 	r := chi.NewRouter()
@@ -58,6 +61,7 @@ func Router(
 	examplehttp.Register(h, exampleService, logger)
 	identityhttp.Register(h, identityService, logger)
 	cataloghttp.Register(h, r, catalogService, logger)
+	inventoryhttp.Register(h, inventoryService, logger)
 
 	return r
 }

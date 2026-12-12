@@ -11,7 +11,7 @@ import (
 
 func TestDocsToggle(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
-		router := Router(nil, nil, nil, zap.NewNop(), nil, enabled)
+		router := Router(nil, nil, nil, zap.NewNop(), nil, nil, enabled)
 		for _, path := range []string{
 			"/docs", "/openapi.json", "/openapi.yaml",
 			"/openapi-3.0.json", "/openapi-3.0.yaml", "/schemas/ExampleBody.json",
@@ -43,7 +43,7 @@ func TestDocsToggle(t *testing.T) {
 }
 
 func TestCatalogOpenAPITypes(t *testing.T) {
-	router := Router(nil, nil, nil, zap.NewNop(), nil, true)
+	router := Router(nil, nil, nil, zap.NewNop(), nil, nil, true)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	if rec.Code != http.StatusOK {

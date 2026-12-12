@@ -12,6 +12,7 @@ import (
 	"cardwise/backend/internal/identity/mailer"
 	identityservice "cardwise/backend/internal/identity/service"
 	identitystore "cardwise/backend/internal/identity/store"
+	inventoryservice "cardwise/backend/internal/inventory/service"
 	"cardwise/backend/internal/logging"
 	"cardwise/backend/internal/token"
 )
@@ -84,10 +85,11 @@ func runServe(ctx context.Context) error {
 	}()
 
 	example := exampleservice.New(db.New(pool))
+	inventory := inventoryservice.New(db.New(pool))
 	return api.Serve(
 		ctx,
 		cfg.HTTPAddr,
-		api.Router(example, identity, verifier, logger, catalog, cfg.DocsEnabled),
+		api.Router(example, identity, verifier, logger, catalog, inventory, cfg.DocsEnabled),
 		logger,
 	)
 }
