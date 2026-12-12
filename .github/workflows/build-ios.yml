@@ -1,29 +1,71 @@
-
 name: Build iOS IPA
 
 on:
+  push:
+    branches: [main, dev]
   workflow_dispatch:
 
-jobs:
-  ios:
-    runs-on: macos-15
+permissions:
+  contents: read
 
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CARDWISE_API_URL: ${{ vars.CARDWISE_API_URL }}
     defaults:
       run:
+        shell: bash
         working-directory: app/frontend
 
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
         with:
-          distribution: temurin
-          java-version: '17'
+          persist-credentials: false
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+
+      - name: Verify backend configuration
+        run: |
+          pattern='^https?://[^[:space:]"\\]+$'
+          if [[ ! "$CARDWISE_API_URL" =~ $pattern ]]; then
+            echo "::error::Set the CARDWISE_API_URL GitHub Actions variable to a valid backend URL."
+            exit 1
+          fi
+
+      - name: Calculate cache window
+        id: cache-window
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            echo "key=main" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          days=1
+          if [[ "$GITHUB_REF" == refs/heads/dev ]]; then days=7; fi
+          echo "key=$days-$(( $(date -u +%s) / (days * 86400) ))" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.konan
+          key: mobile-ios-${{ runner.os }}-${{ runner.arch }}-${{ steps.cache-window.outputs.key }}-${{ hashFiles('app/frontend/**/*.gradle.kts', 'app/frontend/gradle/libs.versions.toml', 'app/frontend/gradle/wrapper/gradle-wrapper.properties', 'app/frontend/gradle.properties') }}
+
+      - name: Install Android compile SDK
+        run: |
+          sdk=$(sed -n 's/^android-compileSdk = "\([0-9]*\)".*/\1/p' gradle/libs.versions.toml)
+          test -n "$sdk"
+          if [ "$sdk" -ge 37 ]; then sdk="$sdk.0"; fi
+          if [ ! -f "$ANDROID_HOME/platforms/android-$sdk/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-$sdk"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-$sdk/android.jar"
 
       - name: Make Gradle executable
         run: chmod +x gradlew
@@ -76,10 +118,32 @@ jobs:
 
           unzip -tq Cardwise-unsigned.ipa
 
-      - name: Upload IPA
+      - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Cardwise-iOS
+          name: Cardwise-ios
           path: app/frontend/Cardwise-unsigned.ipa
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ github.ref == 'refs/heads/dev' && 7 || github.ref == 'refs/heads/main' && 7 || 1 }}
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cardwise-ios
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="ci-ios-$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" Cardwise-unsigned.ipa --clobber
+          else
+            gh release create "$tag" Cardwise-unsigned.ipa --target "$GITHUB_SHA" --title "Cardwise iOS IPA ${GITHUB_SHA:0:7}" --prerelease --notes "Automated build of $GITHUB_SHA. Unsigned iOS and debug Android builds are for testing, not store distribution."
+          fi
