@@ -30,10 +30,12 @@ type collectionEntry struct {
 func seedCollectionCards(f *fixture) map[string]string {
 	f.t.Helper()
 	s := catalogstore.NewStore(f.pool)
-	if err := s.UpsertSeries(f.ctx, "de", json.RawMessage(`{"id":"sv","name":"Karmesin & Purpur"}`)); err != nil {
+	series := json.RawMessage(`{"id":"sv","name":"Karmesin & Purpur"}`)
+	if err := s.UpsertSeries(f.ctx, "de", series); err != nil {
 		f.t.Fatal(err)
 	}
-	if err := s.UpsertSet(f.ctx, "de", json.RawMessage(`{"id":"sv03.5","name":"151","serie":{"id":"sv"}}`)); err != nil {
+	set := json.RawMessage(`{"id":"sv03.5","name":"151","serie":{"id":"sv"}}`)
+	if err := s.UpsertSet(f.ctx, "de", set); err != nil {
 		f.t.Fatal(err)
 	}
 	for _, card := range []string{
@@ -48,7 +50,8 @@ func seedCollectionCards(f *fixture) map[string]string {
 	ids := map[string]string{}
 	for _, name := range []string{"Pikachu", "Glurak-ex", "Bisasam"} {
 		var id string
-		if err := f.pool.QueryRow(f.ctx, "SELECT id::text FROM catalog_cards WHERE name = $1", name).Scan(&id); err != nil {
+		row := f.pool.QueryRow(f.ctx, "SELECT id::text FROM catalog_cards WHERE name = $1", name)
+		if err := row.Scan(&id); err != nil {
 			f.t.Fatal(err)
 		}
 		ids[name] = id
@@ -63,9 +66,9 @@ func (f *fixture) addToCollection(access string, body map[string]any, want int) 
 
 func (f *fixture) collectionNames(access, query string) []string {
 	f.t.Helper()
-	entries := decode[[]collectionEntry](f.t, f.http("GET", "/v1/collection"+query, nil, access, 200))
+	rec := f.http("GET", "/v1/collection"+query, nil, access, http.StatusOK)
 	names := []string{}
-	for _, e := range entries {
+	for _, e := range decode[[]collectionEntry](f.t, rec) {
 		names = append(names, e.Card.Data.Name)
 	}
 	return names
@@ -74,11 +77,14 @@ func (f *fixture) collectionNames(access, query string) []string {
 func TestCollectionAdd(t *testing.T) {
 	f := setup(t)
 	cards := seedCollectionCards(f)
+	pikachu := cards["Pikachu"]
 	f.http("GET", "/v1/collection", nil, "", http.StatusUnauthorized)
 	_, auth := f.signIn(testEmail)
-	access := auth.AccessToken
+	add := func(body map[string]any, want int) collectionEntry {
+		return f.addToCollection(auth.AccessToken, body, want)
+	}
 
-	first := f.addToCollection(access, map[string]any{"cardId": cards["Pikachu"]}, http.StatusCreated)
+	first := add(map[string]any{"cardId": pikachu}, http.StatusCreated)
 	if first.Variant != "normal" || first.Quantity != 1 || first.Card.Data.Name != "Pikachu" {
 		t.Fatalf("unexpected entry: %+v", first)
 	}
@@ -86,42 +92,43 @@ func TestCollectionAdd(t *testing.T) {
 		t.Fatalf("expected price 1.5, got %+v", first.Card.Pricing)
 	}
 
-	merged := f.addToCollection(access, map[string]any{"cardId": cards["Pikachu"], "quantity": 2}, http.StatusOK)
+	merged := add(map[string]any{"cardId": pikachu, "quantity": 2}, http.StatusOK)
 	if merged.ID != first.ID || merged.Quantity != 3 {
 		t.Fatalf("expected merged entry with quantity 3, got %+v", merged)
 	}
-	reverse := f.addToCollection(access, map[string]any{"cardId": cards["Pikachu"], "variant": "reverse"}, http.StatusCreated)
+	reverse := add(map[string]any{"cardId": pikachu, "variant": "reverse"}, http.StatusCreated)
 	if reverse.ID == first.ID {
 		t.Fatal("expected separate entry for reverse variant")
 	}
-	unpriced := f.addToCollection(access, map[string]any{"cardId": cards["Bisasam"]}, http.StatusCreated)
+	unpriced := add(map[string]any{"cardId": cards["Bisasam"]}, http.StatusCreated)
 	if unpriced.Card.Pricing.Cardmarket != nil {
 		t.Fatalf("expected no price, got %+v", unpriced.Card.Pricing.Cardmarket)
 	}
 
-	f.http("POST", "/v1/collection", map[string]any{"cardId": uuid.NewString()}, access, http.StatusNotFound)
-	f.http("POST", "/v1/collection", map[string]any{"cardId": cards["Pikachu"], "variant": "gold"}, access, http.StatusUnprocessableEntity)
-	f.http("POST", "/v1/collection", map[string]any{"cardId": cards["Pikachu"], "quantity": 9997}, access, http.StatusConflict)
+	add(map[string]any{"cardId": uuid.NewString()}, http.StatusNotFound)
+	add(map[string]any{"cardId": pikachu, "variant": "gold"}, http.StatusUnprocessableEntity)
+	add(map[string]any{"cardId": pikachu, "quantity": 9997}, http.StatusConflict)
 }
 
 func TestCollectionList(t *testing.T) {
 	f := setup(t)
 	cards := seedCollectionCards(f)
 	_, auth := f.signIn(testEmail)
-	access := auth.AccessToken
 	for _, name := range []string{"Pikachu", "Glurak-ex", "Bisasam"} {
-		f.addToCollection(access, map[string]any{"cardId": cards[name]}, http.StatusCreated)
+		body := map[string]any{"cardId": cards[name]}
+		f.addToCollection(auth.AccessToken, body, http.StatusCreated)
 	}
 
-	for query, want := range map[string]string{
-		"":                 "[Bisasam Glurak-ex Pikachu]",
-		"?q=pika":          "[Pikachu]",
-		"?q=006":           "[Glurak-ex]",
-		"?type=Fire":       "[Glurak-ex]",
-		"?sort=price_desc": "[Glurak-ex Pikachu Bisasam]",
+	for _, tc := range []struct{ query, want string }{
+		{"", "[Bisasam Glurak-ex Pikachu]"},
+		{"?q=pika", "[Pikachu]"},
+		{"?q=006", "[Glurak-ex]"},
+		{"?type=Fire", "[Glurak-ex]"},
+		{"?sort=price_desc", "[Glurak-ex Pikachu Bisasam]"},
 	} {
-		if got := fmt.Sprint(f.collectionNames(access, query)); got != want {
-			t.Errorf("GET /v1/collection%s: got %s, want %s", query, got, want)
+		got := fmt.Sprint(f.collectionNames(auth.AccessToken, tc.query))
+		if got != tc.want {
+			t.Errorf("GET /v1/collection%s: got %s, want %s", tc.query, got, tc.want)
 		}
 	}
 }
@@ -131,11 +138,12 @@ func TestCollectionQuantityAndDelete(t *testing.T) {
 	cards := seedCollectionCards(f)
 	_, auth := f.signIn(testEmail)
 	access := auth.AccessToken
-	entry := f.addToCollection(access, map[string]any{"cardId": cards["Pikachu"]}, http.StatusCreated)
+	body := map[string]any{"cardId": cards["Pikachu"]}
+	entry := f.addToCollection(access, body, http.StatusCreated)
 	path := "/v1/collection/" + entry.ID.String()
 
-	up := decode[collectionEntry](t, f.http("PATCH", path, map[string]any{"delta": 1}, access, http.StatusOK))
-	if up.Quantity != 2 {
+	rec := f.http("PATCH", path, map[string]any{"delta": 1}, access, http.StatusOK)
+	if up := decode[collectionEntry](t, rec); up.Quantity != 2 {
 		t.Fatalf("expected quantity 2, got %d", up.Quantity)
 	}
 	f.http("PATCH", path, map[string]any{"delta": -1}, access, http.StatusOK)
@@ -154,7 +162,8 @@ func TestCollectionOtherUser(t *testing.T) {
 	cards := seedCollectionCards(f)
 	_, owner := f.signIn(testEmail)
 	_, other := f.signIn("other@example.com")
-	entry := f.addToCollection(owner.AccessToken, map[string]any{"cardId": cards["Pikachu"]}, http.StatusCreated)
+	body := map[string]any{"cardId": cards["Pikachu"]}
+	entry := f.addToCollection(owner.AccessToken, body, http.StatusCreated)
 	path := "/v1/collection/" + entry.ID.String()
 
 	if names := f.collectionNames(other.AccessToken, ""); len(names) != 0 {
