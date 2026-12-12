@@ -24,7 +24,7 @@ type searchInput struct {
 type getInput struct {
 	ID string `path:"id" format:"uuid"`
 }
-type cardResponse struct {
+type CardResponse struct {
 	ID        string              `json:"id" format:"uuid"`
 	Locale    string              `json:"locale"`
 	Data      service.CardData    `json:"data"`
@@ -33,12 +33,12 @@ type cardResponse struct {
 	ImageHigh *string             `json:"imageHigh"`
 }
 type (
-	searchOutput struct{ Body []cardResponse }
-	getOutput    struct{ Body cardResponse }
+	searchOutput struct{ Body []CardResponse }
+	getOutput    struct{ Body CardResponse }
 )
 
-func cardOutput(c service.Card) cardResponse {
-	result := cardResponse{ID: c.ID.String(), Locale: c.Locale, Data: c.Data, Prices: c.Prices}
+func CardOutput(c service.Card) CardResponse {
+	result := CardResponse{ID: c.ID.String(), Locale: c.Locale, Data: c.Data, Prices: c.Prices}
 	result.Data.Set = setOutput(result.Data.Set)
 	if c.ImageLow != nil {
 		v := "/v1/catalog/cards/" + result.ID + "/image/low"
@@ -78,9 +78,9 @@ func registerCards(h huma.API, svc *service.Service, logger *zap.Logger) {
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
-		result := make([]cardResponse, 0, len(cards))
+		result := make([]CardResponse, 0, len(cards))
 		for _, card := range cards {
-			result = append(result, cardOutput(card))
+			result = append(result, CardOutput(card))
 		}
 		return &searchOutput{Body: result}, nil
 	})
@@ -101,6 +101,6 @@ func registerCards(h huma.API, svc *service.Service, logger *zap.Logger) {
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
-		return &getOutput{Body: cardOutput(card)}, nil
+		return &getOutput{Body: CardOutput(card)}, nil
 	})
 }
