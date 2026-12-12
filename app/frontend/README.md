@@ -31,7 +31,7 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 1. Start the backend (see the [Backend README](../backend/README.md)):
    `docker compose up -d` in `app/backend`
 2. Check that it runs: [localhost:8080/healthz](http://localhost:8080/healthz) shows `ok`.
-3. The app talks to `http://localhost:8080/` (set in `MainActivity.kt` and `MainViewController.kt`).
+3. The app talks to `http://localhost:8080/` by default, set `CARDWISE_API_URL` when building to use another backend.
    - iOS simulator: works as it is.
    - Android emulator or USB device: forward the port once after it has started.
 

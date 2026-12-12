@@ -19,12 +19,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cardwise.auth.ApiAuthService
 import cardwise.auth.AuthLoadingScreen
-import cardwise.auth.AuthService
 import cardwise.auth.AuthStep
 import cardwise.auth.AuthViewModel
 import cardwise.auth.CodeScreen
 import cardwise.auth.EmailScreen
+import cardwise.auth.TokenStore
 import cardwise.auth.UsernameScreen
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
@@ -38,12 +39,12 @@ import org.jetbrains.compose.resources.stringResource
 /**
  * Entry point of the app.
  *
- * @param authService talks to the backend; each platform passes its own.
+ * @param store keeps the session tokens; each platform passes its own.
  */
 @Composable
-fun App(authService: AuthService) {
+fun App(store: TokenStore) {
     CardwiseTheme {
-        val auth = viewModel { AuthViewModel(authService) }
+        val auth = viewModel { AuthViewModel(ApiAuthService(ApiBaseUrl, store)) }
         val state = auth.state
         AnimatedContent(
             targetState = state.step,
