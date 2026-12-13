@@ -110,7 +110,9 @@ func TestCatalogSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("restored catalog not initialized: %v %v", complete, err)
 	}
 	got, err := store.NewStore(target).GetCard(ctx, cards[0].ID)
-	if err != nil || got.ImageLow == nil || len(got.Variants) != 1 || got.Variants[0].Pricing == nil || got.Variants[0].Pricing.Cardmarket == nil ||
+	if err != nil || got.ImageLow == nil || len(got.Variants) != 1 ||
+		got.Variants[0].Pricing == nil ||
+		got.Variants[0].Pricing.Cardmarket == nil ||
 		got.Variants[0].Pricing.Cardmarket.Trend == nil ||
 		*got.Variants[0].Pricing.Cardmarket.Trend != 2.5 {
 		t.Fatalf("restored card=%+v err=%v", got, err)
