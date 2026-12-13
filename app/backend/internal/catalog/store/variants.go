@@ -24,12 +24,12 @@ type upstreamPricing struct {
 }
 
 type upstreamVariant struct {
-	ID      string   `json:"variantId"`
-	Type    string   `json:"type"`
-	Subtype string   `json:"subtype"`
-	Size    string   `json:"size"`
-	Foil    string   `json:"foil"`
-	Stamps  []string `json:"stamp"`
+	ID         string   `json:"variantId"`
+	Type       string   `json:"type"`
+	Subtype    string   `json:"subtype"`
+	Size       string   `json:"size"`
+	Foil       string   `json:"foil"`
+	Stamps     []string `json:"stamp"`
 	ThirdParty struct {
 		Cardmarket *int64 `json:"cardmarket"`
 	} `json:"thirdParty"`
@@ -114,7 +114,8 @@ func deduplicateVariants(details []upstreamVariant) ([]upstreamVariant, map[stri
 		// A missing marketplace ID or price can be filled from a duplicate,
 		// but contradictory non-null values must not produce a valuation.
 		currentProduct, otherProduct := productID(*current), productID(v)
-		if currentProduct != nil && otherProduct != nil && !sameProduct(currentProduct, otherProduct) {
+		if currentProduct != nil && otherProduct != nil &&
+			!sameProduct(currentProduct, otherProduct) {
 			conflicts[v.ID] = true
 			continue
 		}
@@ -168,8 +169,8 @@ func normalizeVariants(raw json.RawMessage) ([]variantObservation, error) {
 			key = "tcgdex:" + v.ID
 		}
 		o := variantObservation{
-			Key:       key, UpstreamID: v.ID, Type: kind, Subtype: v.Subtype,
-			Size:      v.Size, Foil: v.Foil, Stamps: v.Stamps,
+			Key: key, UpstreamID: v.ID, Type: kind, Subtype: v.Subtype,
+			Size: v.Size, Foil: v.Foil, Stamps: v.Stamps,
 			ProductID: productID(v), Resolution: "unavailable",
 		}
 

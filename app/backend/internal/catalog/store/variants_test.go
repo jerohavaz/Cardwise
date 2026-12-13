@@ -17,7 +17,10 @@ func TestNormalizeVariants(t *testing.T) {
 				{"variantId":"n","type":"Normal","thirdParty":{"cardmarket":825929},"pricing":{"cardmarket":{"idProduct":825929,"trend":0.04,"trend-holo":0.20}}},
 				{"variantId":"r","type":"Reverse","thirdParty":{"cardmarket":825929},"pricing":{"cardmarket":{"idProduct":825929,"trend":0.04,"trend-holo":0.20}}}
 			]}`,
-			want: map[string]string{"tcgdex:n": "mapped:standard:0.04", "tcgdex:r": "mapped:foil:0.20"},
+			want: map[string]string{
+				"tcgdex:n": "mapped:standard:0.04",
+				"tcgdex:r": "mapped:foil:0.20",
+			},
 		},
 		{
 			name: "holo-only standard bucket",
@@ -33,7 +36,11 @@ func TestNormalizeVariants(t *testing.T) {
 				{"variantId":"b","type":"Normal","thirdParty":{"cardmarket":660185},"pricing":{"cardmarket":{"trend":16.36}}},
 				{"variantId":"c","type":"Normal"}
 			]}`,
-			want: map[string]string{"tcgdex:a": "shared:standard:16.36", "tcgdex:b": "shared:standard:16.36", "tcgdex:c": "unavailable::"},
+			want: map[string]string{
+				"tcgdex:a": "shared:standard:16.36",
+				"tcgdex:b": "shared:standard:16.36",
+				"tcgdex:c": "unavailable::",
+			},
 		},
 		{
 			name: "zero and conflicting product IDs are unavailable",
@@ -52,7 +59,7 @@ func TestNormalizeVariants(t *testing.T) {
 			]}`,
 			want: map[string]string{
 				"tcgdex:2fnyg4g536ti0ce2vdsbp0wdf2y": "mapped:standard:2",
-				"tcgdex:r": "mapped:foil:4",
+				"tcgdex:r":                           "mapped:foil:4",
 			},
 		},
 		{
@@ -86,7 +93,10 @@ func TestNormalizeVariants(t *testing.T) {
 		{
 			name: "legacy upstream flags fall back to provisional variants",
 			raw:  `{"variants":{"normal":true,"reverse":true},"pricing":{"cardmarket":{"trend":1.5,"trend-holo":3}}}`,
-			want: map[string]string{"legacy:normal": "mapped:standard:1.5", "legacy:reverse": "mapped:foil:3"},
+			want: map[string]string{
+				"legacy:normal":  "mapped:standard:1.5",
+				"legacy:reverse": "mapped:foil:3",
+			},
 		},
 	}
 	for _, tc := range tests {
