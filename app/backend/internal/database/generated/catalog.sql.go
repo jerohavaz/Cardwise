@@ -496,7 +496,7 @@ func (q *Queries) StartCatalogSync(ctx context.Context, locale string) error {
 
 const syncCatalogVariants = `-- name: SyncCatalogVariants :exec
 
-WITH payload_rows AS (
+WITH incoming AS (
     SELECT
         j->>'key' AS key,
         j->>'upstream_id' AS upstream_id,
@@ -523,16 +523,6 @@ WITH payload_rows AS (
     FROM (
         SELECT jsonb_array_elements($1::jsonb) AS j
     ) AS payload
-), incoming AS (
-    SELECT key, upstream_id, type, subtype, size, foil, stamps, product_id, price_key, price_source, resolution, trend, avg30, updated
-    FROM payload_rows
-    WHERE key NOT LIKE 'legacy:%'
-       OR NOT EXISTS (
-           SELECT 1
-           FROM catalog_card_variants
-           WHERE card_id = $2::uuid
-             AND source_key NOT LIKE 'legacy:%' AND is_active
-       )
 ), retired AS (
     UPDATE catalog_card_variants
     SET is_active = FALSE
