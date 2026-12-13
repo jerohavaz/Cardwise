@@ -40,7 +40,7 @@ func LoadCatalog() (CatalogConfig, error) {
 		return CatalogConfig{}, err
 	}
 	rate, err := strconv.Atoi(Env("CATALOG_REQUESTS_PER_SECOND", "5"))
-	if err != nil || rate < 1 || rate > 1000 {
+	if err != nil || rate < 1 || rate > 50 {
 		return CatalogConfig{}, fmt.Errorf("CATALOG_REQUESTS_PER_SECOND must be 1-50")
 	}
 	var locales []string
