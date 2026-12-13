@@ -243,5 +243,31 @@ func normalizeVariants(raw json.RawMessage) ([]variantObservation, error) {
 		}
 		result = append(result, o)
 	}
+
+	// A sole printing owns the card-level price, even without its own marketplace ID.
+	if detailed && len(result) == 1 && result[0].Resolution == "unavailable" &&
+		!conflicts[result[0].UpstreamID] {
+		applyCardPrice(&result[0], doc.Pricing.Cardmarket)
+	}
 	return result, nil
+}
+
+func applyCardPrice(o *variantObservation, p *marketPrice) {
+	if p == nil || (p.Unit != "" && p.Unit != "EUR") ||
+		(o.ProductID != nil && !sameProduct(o.ProductID, p.ProductID)) {
+		return
+	}
+	switch o.Type {
+	case "normal", "holo":
+		o.PriceKey, o.Trend, o.Avg30 = "standard", positive(p.Trend), positive(p.Avg30)
+	case "reverse":
+		o.PriceKey, o.Trend, o.Avg30 = "foil", positive(p.FoilTrend), positive(p.FoilAvg30)
+	default:
+		return
+	}
+	if o.Trend == nil && o.Avg30 == nil {
+		o.PriceKey = ""
+		return
+	}
+	o.Updated, o.Resolution = p.Updated, "mapped"
 }
