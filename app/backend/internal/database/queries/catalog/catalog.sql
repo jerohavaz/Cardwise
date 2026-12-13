@@ -301,7 +301,7 @@ SELECT jsonb_build_object(
 
 -- name: SyncCatalogVariants :exec
 -- The normalized payload contains one observation per printing.
-WITH payload_rows AS (
+WITH incoming AS (
     SELECT
         j->>'key' AS key,
         j->>'upstream_id' AS upstream_id,
@@ -320,6 +320,7 @@ WITH payload_rows AS (
         ) AS stamps,
         NULLIF(j->>'product_id', '')::bigint AS product_id,
         j->>'price_key' AS price_key,
+        j->>'source' AS price_source,
         j->>'resolution' AS resolution,
         NULLIF(j->>'trend', '')::numeric AS trend,
         NULLIF(j->>'avg30', '')::numeric AS avg30,
@@ -327,16 +328,6 @@ WITH payload_rows AS (
     FROM (
         SELECT jsonb_array_elements(sqlc.arg(payload)::jsonb) AS j
     ) AS payload
-), incoming AS (
-    SELECT *
-    FROM payload_rows
-    WHERE upstream_id <> ''
-       OR NOT EXISTS (
-           SELECT 1
-           FROM catalog_card_variants
-           WHERE card_id = sqlc.arg(card_id)::uuid
-             AND tcgdex_variant_id IS NOT NULL AND is_active
-       )
 ), retired AS (
     UPDATE catalog_card_variants
     SET is_active = FALSE
@@ -369,17 +360,19 @@ WITH payload_rows AS (
 )
 INSERT INTO catalog_card_prices (
     variant_id, cardmarket_product_id, source_price_key,
-    resolution, trend, avg30, source_updated_at
+    price_source, resolution, trend, avg30, source_updated_at
 )
 SELECT
     variants.id, incoming.product_id, NULLIF(incoming.price_key, ''),
-    incoming.resolution, incoming.trend, incoming.avg30, incoming.updated
+    NULLIF(incoming.price_source, ''), incoming.resolution,
+    incoming.trend, incoming.avg30, incoming.updated
 FROM variants
 JOIN incoming ON incoming.key = variants.source_key
 ON CONFLICT (variant_id, observed_on) DO UPDATE
 SET
     cardmarket_product_id = EXCLUDED.cardmarket_product_id,
     source_price_key = EXCLUDED.source_price_key,
+    price_source = EXCLUDED.price_source,
     resolution = EXCLUDED.resolution,
     trend = EXCLUDED.trend,
     avg30 = EXCLUDED.avg30,
@@ -395,10 +388,11 @@ SELECT jsonb_build_object(
     'sourceUpdatedAt', p.source_updated_at,
     'fetchedAt', p.fetched_at,
     'pricing', jsonb_build_object(
-        'trend', p.trend,
-        'avg30', p.avg30,
-        'sourcePriceKey', p.source_price_key,
-        'resolution', p.resolution,
+        'trend', CASE WHEN NOT conflict.detected THEN p.trend END,
+        'avg30', CASE WHEN NOT conflict.detected THEN p.avg30 END,
+        'sourcePriceKey', CASE WHEN NOT conflict.detected THEN p.source_price_key END,
+        'source', CASE WHEN NOT conflict.detected THEN p.price_source END,
+        'resolution', CASE WHEN conflict.detected THEN 'unavailable' ELSE p.resolution END,
         'currency', 'EUR',
         'updated', p.source_updated_at,
         'fetchedAt', p.fetched_at
@@ -406,6 +400,16 @@ SELECT jsonb_build_object(
 )::jsonb AS snapshot
 FROM catalog_card_prices p
 JOIN catalog_card_variants v ON v.id = p.variant_id
+JOIN catalog_cards c ON c.id = v.card_id
+CROSS JOIN LATERAL (
+    SELECT EXISTS (
+        SELECT 1
+        FROM catalog_cards other
+        WHERE other.is_active
+          AND other.tcgdex_id <> c.tcgdex_id
+          AND other.cardmarket_product_ids @> ARRAY[p.cardmarket_product_id]
+    ) AS detected
+) conflict
 WHERE v.card_id = sqlc.arg(card_id)::uuid
   AND (sqlc.narg(variant_id)::uuid IS NULL OR v.id = sqlc.narg(variant_id)::uuid)
   AND sqlc.arg(provider)::text = 'cardmarket'
@@ -557,3 +561,9 @@ SELECT pg_try_advisory_lock(68390421)::boolean AS locked;
 -- name: ReleaseCatalogLock :one
 -- Releases the synchronization lock on the same database connection.
 SELECT pg_advisory_unlock(68390421)::boolean AS unlocked;
+-- name: UpdateCatalogMarketplace :exec
+-- Replace the parent reference and all declared IDs together with the card import.
+UPDATE catalog_cards
+SET cardmarket_reference = sqlc.narg(reference)::jsonb,
+    cardmarket_product_ids = sqlc.arg(product_ids)::bigint[]
+WHERE id = sqlc.arg(card_id)::uuid;

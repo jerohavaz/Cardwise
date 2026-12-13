@@ -54,6 +54,16 @@ func (s *Store) UpsertCard(ctx context.Context, locale string, payload json.RawM
 		if err != nil {
 			return err
 		}
+		productIDs, reference, err := marketplaceReference(payload)
+		if err != nil {
+			return err
+		}
+		if err := q.UpdateCatalogMarketplace(ctx, db.UpdateCatalogMarketplaceParams{
+			CardID: id, ProductIds: productIDs, Reference: reference,
+		}); err != nil {
+			return err
+		}
+
 		variants, err := normalizeVariants(payload)
 		if err != nil {
 			return err

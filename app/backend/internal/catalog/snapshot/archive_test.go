@@ -52,7 +52,7 @@ func TestRejectLegacySnapshotManifest(t *testing.T) {
 	if err := writeEntry(
 		w,
 		"manifest.json",
-		[]byte(`{"version":1,"createdAt":"2026-01-01T00:00:00Z","locales":["de"]}`),
+		[]byte(`{"version":2,"createdAt":"2026-01-01T00:00:00Z","locales":["de"]}`),
 	); err != nil {
 		t.Fatal(err)
 	}

@@ -21,7 +21,7 @@ var tables = []table{
 		"logo_object_key, logo_synced_at, release_date, fetched_at, created_at, updated_at"},
 	{"catalog_cards", "id, locale, tcgdex_id, set_tcgdex_id, local_id, name, source_image_url, " +
 		"image_low_object_key, image_high_object_key, image_synced_at, category, rarity, hp, " +
-		"types, description, abilities, attacks, effect, source_updated_at, is_active, " +
+		"types, description, abilities, attacks, effect, cardmarket_reference, cardmarket_product_ids, source_updated_at, is_active, " +
 		"fetched_at, created_at, updated_at"},
 	{
 		"catalog_card_variants",
@@ -29,7 +29,7 @@ var tables = []table{
 	},
 	{
 		"catalog_card_prices",
-		"id, variant_id, cardmarket_product_id, source_price_key, resolution, trend, avg30, source_updated_at, fetched_at",
+		"id, variant_id, cardmarket_product_id, source_price_key, price_source, resolution, trend, avg30, source_updated_at, fetched_at",
 	},
 	{"catalog_bootstrap_state", "locale, started_at, completed_at, last_sync_started_at, " +
 		"last_sync_completed_at"},

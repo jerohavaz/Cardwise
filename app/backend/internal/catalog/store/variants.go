@@ -1,6 +1,8 @@
 package store
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"reflect"
 	"slices"
@@ -23,17 +25,19 @@ type upstreamPricing struct {
 	Cardmarket *marketPrice `json:"cardmarket"`
 }
 
+type marketplaceIDs struct {
+	Cardmarket *int64 `json:"cardmarket"`
+}
+
 type upstreamVariant struct {
-	ID         string   `json:"variantId"`
-	Type       string   `json:"type"`
-	Subtype    string   `json:"subtype"`
-	Size       string   `json:"size"`
-	Foil       string   `json:"foil"`
-	Stamps     []string `json:"stamp"`
-	ThirdParty struct {
-		Cardmarket *int64 `json:"cardmarket"`
-	} `json:"thirdParty"`
-	Pricing upstreamPricing `json:"pricing"`
+	ID         string          `json:"variantId"`
+	Type       string          `json:"type"`
+	Subtype    string          `json:"subtype"`
+	Size       string          `json:"size"`
+	Foil       string          `json:"foil"`
+	Stamps     []string        `json:"stamp"`
+	ThirdParty marketplaceIDs  `json:"thirdParty"`
+	Pricing    upstreamPricing `json:"pricing"`
 }
 
 type variantObservation struct {
@@ -46,6 +50,7 @@ type variantObservation struct {
 	Stamps     []string     `json:"stamps"`
 	ProductID  *int64       `json:"product_id"`
 	PriceKey   string       `json:"price_key"`
+	Source     string       `json:"source"`
 	Resolution string       `json:"resolution"`
 	Trend      *json.Number `json:"trend"`
 	Avg30      *json.Number `json:"avg30"`
@@ -62,17 +67,184 @@ func positive(n *json.Number) *json.Number {
 }
 
 func productID(v upstreamVariant) *int64 {
-	if v.ThirdParty.Cardmarket != nil {
+	if validProduct(v.ThirdParty.Cardmarket) {
 		return v.ThirdParty.Cardmarket
 	}
-	if v.Pricing.Cardmarket != nil {
+	if v.Pricing.Cardmarket != nil && validProduct(v.Pricing.Cardmarket.ProductID) {
 		return v.Pricing.Cardmarket.ProductID
 	}
 	return nil
 }
 
 func sameProduct(a, b *int64) bool {
-	return a != nil && b != nil && *a == *b
+	return validProduct(a) && validProduct(b) && *a == *b
+}
+
+func validProduct(id *int64) bool {
+	return id != nil && *id > 0
+}
+
+func normalized(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
+
+func placeholder(id string) bool {
+	return normalized(id) == "" || normalized(id) == "generated"
+}
+
+// Upstream uses the literal ID "generated" for different physical printings.
+// Scope a deterministic attribute-based key to the card rather than that ID.
+func variantKey(v upstreamVariant) string {
+	if !placeholder(v.ID) {
+		return "tcgdex:" + strings.TrimSpace(v.ID)
+	}
+	stamps := make([]string, 0, len(v.Stamps))
+	for _, stamp := range v.Stamps {
+		stamps = append(stamps, normalized(stamp))
+	}
+	slices.Sort(stamps)
+	stamps = slices.Compact(stamps)
+	identity, _ := json.Marshal([]any{
+		normalized(v.Type), normalized(v.Subtype), normalized(v.Size),
+		normalized(v.Foil), stamps,
+	})
+	sum := sha256.Sum256(identity)
+	return "generated:" + hex.EncodeToString(sum[:])
+}
+
+type upstreamCard struct {
+	// Flags only veto an ambiguous card-level fallback; they never create printings.
+	Flags      map[string]bool   `json:"variants"`
+	Details    []upstreamVariant `json:"variants_detailed"`
+	Pricing    upstreamPricing   `json:"pricing"`
+	ThirdParty marketplaceIDs    `json:"thirdParty"`
+}
+
+// Only the unambiguous ordinary printing(s) qualify for card-level fallback.
+// Do not fill missing special printings even when their parent has a price.
+func ordinary(v upstreamVariant) bool {
+	size, subtype := normalized(v.Size), normalized(v.Subtype)
+	return (size == "" || size == "standard") &&
+		(subtype == "" || subtype == "unlimited" || subtype == "unbegrenzt") &&
+		normalized(v.Foil) == "" && len(v.Stamps) == 0
+}
+
+func parentProduct(doc upstreamCard) *int64 {
+	p := doc.Pricing.Cardmarket
+	if p != nil && validProduct(p.ProductID) {
+		if validProduct(doc.ThirdParty.Cardmarket) &&
+			!sameProduct(p.ProductID, doc.ThirdParty.Cardmarket) {
+			return nil
+		}
+		return p.ProductID
+	}
+	if validProduct(doc.ThirdParty.Cardmarket) {
+		return doc.ThirdParty.Cardmarket
+	}
+	return nil
+}
+
+func marketPriceAvailable(p *marketPrice) bool {
+	return p != nil && (p.Unit == "" || p.Unit == "EUR") &&
+		(positive(p.Trend) != nil || positive(p.Avg30) != nil ||
+			positive(p.FoilTrend) != nil || positive(p.FoilAvg30) != nil)
+}
+
+func fallbackAllowed(doc upstreamCard, conflicts map[string]bool) bool {
+	pid := parentProduct(doc)
+	if !validProduct(pid) || !marketPriceAvailable(doc.Pricing.Cardmarket) ||
+		len(conflicts) != 0 || doc.Flags["firstEdition"] || doc.Flags["wPromo"] {
+		return false
+	}
+	normal, holo, reverse := 0, 0, 0
+	for _, v := range doc.Details {
+		// Limit the change to cards with no usable variant-level pricing at all.
+		if !ordinary(v) || marketPriceAvailable(v.Pricing.Cardmarket) {
+			return false
+		}
+		if validProduct(productID(v)) && !sameProduct(productID(v), pid) {
+			return false
+		}
+		if v.Pricing.Cardmarket != nil && validProduct(v.Pricing.Cardmarket.ProductID) &&
+			!sameProduct(v.Pricing.Cardmarket.ProductID, pid) {
+			return false
+		}
+		switch normalized(v.Type) {
+		case "normal":
+			normal++
+		case "holo":
+			holo++
+		case "reverse":
+			reverse++
+		default:
+			return false
+		}
+	}
+	if (doc.Flags["normal"] && normal == 0) || (doc.Flags["holo"] && holo == 0) ||
+		(doc.Flags["reverse"] && reverse == 0) {
+		return false
+	}
+	return len(doc.Details) == 1 || (len(doc.Details) == 2 && normal+holo == 1 && reverse == 1)
+}
+
+func resolveParent(o *variantObservation, doc upstreamCard) {
+	p := doc.Pricing.Cardmarket
+	key := "standard"
+	trend, avg30 := positive(p.Trend), positive(p.Avg30)
+	if o.Type == "reverse" {
+		key = "foil"
+		trend, avg30 = positive(p.FoilTrend), positive(p.FoilAvg30)
+	}
+	if trend == nil && avg30 == nil {
+		return
+	}
+	o.ProductID, o.PriceKey, o.Source = parentProduct(doc), key, "card"
+	o.Trend, o.Avg30, o.Updated, o.Resolution = trend, avg30, p.Updated, "mapped"
+}
+
+// Retain the parent market reference independently and collect every declared
+// marketplace ID, even when its price cannot be resolved.
+type cardmarketReference struct {
+	ProductID     *int64       `json:"productId"`
+	StandardTrend *json.Number `json:"standardTrend"`
+	StandardAvg30 *json.Number `json:"standardAvg30"`
+	FoilTrend     *json.Number `json:"foilTrend"`
+	FoilAvg30     *json.Number `json:"foilAvg30"`
+	Updated       *string      `json:"updated"`
+	Currency      string       `json:"currency"`
+}
+
+func marketplaceReference(raw json.RawMessage) ([]int64, []byte, error) {
+	var doc upstreamCard
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, nil, err
+	}
+	ids := make([]int64, 0)
+	add := func(id *int64) {
+		if validProduct(id) {
+			ids = append(ids, *id)
+		}
+	}
+	add(doc.ThirdParty.Cardmarket)
+	if p := doc.Pricing.Cardmarket; p != nil {
+		add(p.ProductID)
+	}
+	for _, v := range doc.Details {
+		add(v.ThirdParty.Cardmarket)
+		if p := v.Pricing.Cardmarket; p != nil {
+			add(p.ProductID)
+		}
+	}
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	p := doc.Pricing.Cardmarket
+	if !marketPriceAvailable(p) {
+		return ids, nil, nil
+	}
+	ref, err := json.Marshal(cardmarketReference{
+		ProductID: parentProduct(doc), StandardTrend: positive(p.Trend),
+		StandardAvg30: positive(p.Avg30), FoilTrend: positive(p.FoilTrend),
+		FoilAvg30: positive(p.FoilAvg30), Updated: p.Updated, Currency: "EUR",
+	})
+	return ids, ref, err
 }
 
 // deduplicateVariants collapses repeated TCGdex IDs before counting marketplace
@@ -86,7 +258,7 @@ func deduplicateVariants(details []upstreamVariant) ([]upstreamVariant, map[stri
 	for _, v := range details {
 		v.ID = strings.TrimSpace(v.ID)
 		v.Type = strings.ToLower(strings.TrimSpace(v.Type))
-		if v.ID == "" || v.Type == "" {
+		if v.Type == "" {
 			continue
 		}
 
@@ -94,9 +266,10 @@ func deduplicateVariants(details []upstreamVariant) ([]upstreamVariant, map[stri
 		slices.Sort(v.Stamps)
 		v.Stamps = slices.Compact(v.Stamps)
 
-		i, exists := index[v.ID]
+		key := variantKey(v)
+		i, exists := index[key]
 		if !exists {
-			index[v.ID] = len(unique)
+			index[key] = len(unique)
 			unique = append(unique, v)
 			continue
 		}
@@ -107,7 +280,7 @@ func deduplicateVariants(details []upstreamVariant) ([]upstreamVariant, map[stri
 			current.Size != v.Size ||
 			current.Foil != v.Foil ||
 			!slices.Equal(current.Stamps, v.Stamps) {
-			conflicts[v.ID] = true
+			conflicts[key] = true
 			continue
 		}
 
@@ -116,7 +289,7 @@ func deduplicateVariants(details []upstreamVariant) ([]upstreamVariant, map[stri
 		currentProduct, otherProduct := productID(*current), productID(v)
 		if currentProduct != nil && otherProduct != nil &&
 			!sameProduct(currentProduct, otherProduct) {
-			conflicts[v.ID] = true
+			conflicts[key] = true
 			continue
 		}
 		if current.ThirdParty.Cardmarket == nil {
@@ -127,7 +300,7 @@ func deduplicateVariants(details []upstreamVariant) ([]upstreamVariant, map[stri
 			current.Pricing.Cardmarket = v.Pricing.Cardmarket
 		case v.Pricing.Cardmarket != nil &&
 			!reflect.DeepEqual(current.Pricing.Cardmarket, v.Pricing.Cardmarket):
-			conflicts[v.ID] = true
+			conflicts[key] = true
 		}
 	}
 
@@ -135,46 +308,51 @@ func deduplicateVariants(details []upstreamVariant) ([]upstreamVariant, map[stri
 }
 
 func normalizeVariants(raw json.RawMessage) ([]variantObservation, error) {
-	var doc struct {
-		Flags   map[string]bool   `json:"variants"`
-		Details []upstreamVariant `json:"variants_detailed"`
-		Pricing upstreamPricing   `json:"pricing"`
-	}
+	var doc upstreamCard
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		return nil, err
 	}
-	detailed := len(doc.Details) > 0
-	// A legacy flag can establish ownership but not combinations of stamps/editions.
-	if !detailed {
-		for _, kind := range []string{"normal", "reverse", "holo", "firstEdition", "wPromo"} {
-			if doc.Flags[kind] {
-				doc.Details = append(doc.Details, upstreamVariant{Type: kind, Pricing: doc.Pricing})
-			}
+	// Only detailed printing records establish ownership. Flag-only responses
+	// are incomplete and must not synthesize printings.
+	if len(doc.Details) == 0 {
+		return nil, nil
+	}
+
+	invalidPrinting := false
+	for _, v := range doc.Details {
+		if normalized(v.Type) == "" {
+			invalidPrinting = true
+			break
 		}
 	}
-
 	var conflicts map[string]bool
-	if detailed {
-		doc.Details, conflicts = deduplicateVariants(doc.Details)
-	}
+	doc.Details, conflicts = deduplicateVariants(doc.Details)
 
+	fallback := !invalidPrinting && fallbackAllowed(doc, conflicts)
 	result := make([]variantObservation, 0, len(doc.Details))
 	for _, v := range doc.Details {
 		kind := strings.ToLower(strings.TrimSpace(v.Type))
-		if kind == "" || (detailed && v.ID == "") {
+		if kind == "" {
 			continue
 		}
-		key := "legacy:" + kind
-		if detailed {
-			key = "tcgdex:" + v.ID
+		key := variantKey(v)
+		upstreamID := v.ID
+		if placeholder(upstreamID) {
+			upstreamID = ""
 		}
 		o := variantObservation{
-			Key: key, UpstreamID: v.ID, Type: kind, Subtype: v.Subtype,
+			Key: key, UpstreamID: upstreamID, Type: kind, Subtype: v.Subtype,
 			Size: v.Size, Foil: v.Foil, Stamps: v.Stamps,
 			ProductID: productID(v), Resolution: "unavailable",
 		}
 
-		if conflicts[v.ID] {
+		if conflicts[key] {
+			result = append(result, o)
+			continue
+		}
+
+		if fallback {
+			resolveParent(&o, doc)
 			result = append(result, o)
 			continue
 		}
@@ -186,7 +364,7 @@ func normalizeVariants(raw json.RawMessage) ([]variantObservation, error) {
 			// reverse printings. Shared products require a separate foil bucket.
 			standardPeers, foilPeers, reversePeers, unknownPeers := 0, 0, 0, 0
 			for _, other := range doc.Details {
-				if detailed && !sameProduct(o.ProductID, productID(other)) {
+				if !sameProduct(o.ProductID, productID(other)) {
 					continue
 				}
 				switch strings.ToLower(strings.TrimSpace(other.Type)) {
@@ -204,7 +382,7 @@ func normalizeVariants(raw json.RawMessage) ([]variantObservation, error) {
 			case "normal":
 				o.PriceKey = "standard"
 			case "reverse":
-				if !detailed || standardPeers+foilPeers > 0 {
+				if standardPeers+foilPeers > 0 {
 					o.PriceKey = "foil"
 				} else if o.ProductID != nil && positive(p.FoilTrend) == nil && positive(p.FoilAvg30) == nil {
 					o.PriceKey = "standard"
@@ -212,14 +390,12 @@ func normalizeVariants(raw json.RawMessage) ([]variantObservation, error) {
 			case "holo":
 				if standardPeers == 0 {
 					o.PriceKey = "standard"
-				} else if reversePeers == 0 {
-					o.PriceKey = "foil"
 				}
 			}
 			if kind == "reverse" && standardPeers > 0 && foilPeers > 0 {
 				o.PriceKey = ""
 			}
-			if detailed && (o.ProductID == nil || unknownPeers > 0) {
+			if o.ProductID == nil || unknownPeers > 0 {
 				o.PriceKey = ""
 			}
 			switch o.PriceKey {
@@ -231,10 +407,10 @@ func normalizeVariants(raw json.RawMessage) ([]variantObservation, error) {
 			if o.Trend != nil || o.Avg30 != nil {
 				o.Updated = p.Updated
 				o.Resolution = "mapped"
+				o.Source = "variant"
 				if (o.PriceKey == "standard" && standardPeers > 1 && kind == "normal") ||
 					(kind == "holo" && foilPeers > 1) ||
-					(kind == "reverse" && reversePeers > 1) ||
-					(!detailed && (doc.Flags["firstEdition"] || doc.Flags["wPromo"])) {
+					(kind == "reverse" && reversePeers > 1) {
 					o.Resolution = "shared"
 				}
 			} else {

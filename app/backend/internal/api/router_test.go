@@ -60,16 +60,18 @@ func TestCatalogOpenAPITypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, fields := range map[string][]string{
-		"CardData":        {"id", "name", "localId", "category", "set", "attacks", "abilities"},
-		"CatalogSet":      {"uuid", "id", "logo", "releaseDate", "serie"},
-		"CatalogSeries":   {"id", "name"},
-		"Attack":          {"name", "damage", "effect"},
-		"Ability":         {"name", "effect"},
-		"Variant":         {"id", "type", "subtype", "stamps", "pricing", "isActive"},
-		"CardPricing":     {"cardmarket"},
-		"CardmarketPrice": {"trend", "avg30", "resolution", "sourcePriceKey", "updated"},
-		"PriceSnapshot":   {"variantId", "provider", "currency", "pricing", "fetchedAt", "sourceUpdatedAt"},
-		"Filters":         {"types", "rarities", "variants"},
+		"CardData":            {"id", "name", "localId", "category", "set", "attacks", "abilities"},
+		"CatalogSet":          {"uuid", "id", "logo", "releaseDate", "serie"},
+		"CatalogSeries":       {"id", "name"},
+		"Attack":              {"name", "damage", "effect"},
+		"Ability":             {"name", "effect"},
+		"Variant":             {"id", "type", "subtype", "stamps", "pricing", "isActive"},
+		"CardPricing":         {"cardmarket"},
+		"CardmarketPrice":     {"trend", "avg30", "resolution", "sourcePriceKey", "source", "updated"},
+		"CardmarketReference": {"productId", "standardTrend", "standardAvg30", "foilTrend", "foilAvg30", "updated"},
+		"CardResponse":        {"referencePricing", "variants"},
+		"PriceSnapshot":       {"variantId", "provider", "currency", "pricing", "fetchedAt", "sourceUpdatedAt"},
+		"Filters":             {"types", "rarities", "variants"},
 	} {
 		schema, ok := spec.Components.Schemas[name]
 		if !ok {

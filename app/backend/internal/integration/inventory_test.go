@@ -42,9 +42,9 @@ func seedCollectionCards(f *fixture) map[string]string {
 		f.t.Fatal(err)
 	}
 	for _, card := range []string{
-		`{"id":"sv03.5-025","localId":"025","name":"Pikachu","category":"Pokemon","variants":{"normal":true,"reverse":true},"types":["Lightning"],"set":{"id":"sv03.5"},"pricing":{"cardmarket":{"trend":1.5,"trend-holo":3,"updated":"2026-01-02T00:00:00Z"}}}`,
-		`{"id":"sv03.5-006","localId":"006","name":"Glurak-ex","category":"Pokemon","variants":{"holo":true},"types":["Fire"],"set":{"id":"sv03.5"},"pricing":{"cardmarket":{"trend":40,"updated":"2026-01-02T00:00:00Z"}}}`,
-		`{"id":"sv03.5-001","localId":"001","name":"Bisasam","category":"Pokemon","variants":{"normal":true},"types":["Grass"],"set":{"id":"sv03.5"}}`,
+		`{"id":"sv03.5-025","localId":"025","name":"Pikachu","category":"Pokemon","variants_detailed":[{"variantId":"generated","type":"normal"},{"variantId":"generated","type":"reverse"}],"types":["Lightning"],"set":{"id":"sv03.5"},"pricing":{"cardmarket":{"idProduct":101,"trend":1.5,"trend-holo":3,"updated":"2026-01-02T00:00:00Z"}}}`,
+		`{"id":"sv03.5-006","localId":"006","name":"Glurak-ex","category":"Pokemon","variants_detailed":[{"variantId":"generated","type":"holo"}],"types":["Fire"],"set":{"id":"sv03.5"},"pricing":{"cardmarket":{"idProduct":102,"trend":40,"updated":"2026-01-02T00:00:00Z"}}}`,
+		`{"id":"sv03.5-001","localId":"001","name":"Bisasam","category":"Pokemon","variants_detailed":[{"variantId":"generated","type":"normal"}],"types":["Grass"],"set":{"id":"sv03.5"}}`,
 	} {
 		if err := s.UpsertCard(f.ctx, "de", json.RawMessage(card)); err != nil {
 			f.t.Fatal(err)

@@ -111,10 +111,11 @@ SELECT jsonb_build_object(
     'sourceUpdatedAt', p.source_updated_at,
     'fetchedAt', p.fetched_at,
     'pricing', jsonb_build_object(
-        'trend', p.trend,
-        'avg30', p.avg30,
-        'sourcePriceKey', p.source_price_key,
-        'resolution', p.resolution,
+        'trend', CASE WHEN NOT conflict.detected THEN p.trend END,
+        'avg30', CASE WHEN NOT conflict.detected THEN p.avg30 END,
+        'sourcePriceKey', CASE WHEN NOT conflict.detected THEN p.source_price_key END,
+        'source', CASE WHEN NOT conflict.detected THEN p.price_source END,
+        'resolution', CASE WHEN conflict.detected THEN 'unavailable' ELSE p.resolution END,
         'currency', 'EUR',
         'updated', p.source_updated_at,
         'fetchedAt', p.fetched_at
@@ -122,6 +123,16 @@ SELECT jsonb_build_object(
 )::jsonb AS snapshot
 FROM catalog_card_prices p
 JOIN catalog_card_variants v ON v.id = p.variant_id
+JOIN catalog_cards c ON c.id = v.card_id
+CROSS JOIN LATERAL (
+    SELECT EXISTS (
+        SELECT 1
+        FROM catalog_cards other
+        WHERE other.is_active
+          AND other.tcgdex_id <> c.tcgdex_id
+          AND other.cardmarket_product_ids @> ARRAY[p.cardmarket_product_id]
+    ) AS detected
+) conflict
 WHERE v.card_id = $1::uuid
   AND ($2::uuid IS NULL OR v.id = $2::uuid)
   AND $3::text = 'cardmarket'
@@ -504,6 +515,7 @@ WITH payload_rows AS (
         ) AS stamps,
         NULLIF(j->>'product_id', '')::bigint AS product_id,
         j->>'price_key' AS price_key,
+        j->>'source' AS price_source,
         j->>'resolution' AS resolution,
         NULLIF(j->>'trend', '')::numeric AS trend,
         NULLIF(j->>'avg30', '')::numeric AS avg30,
@@ -512,14 +524,14 @@ WITH payload_rows AS (
         SELECT jsonb_array_elements($1::jsonb) AS j
     ) AS payload
 ), incoming AS (
-    SELECT key, upstream_id, type, subtype, size, foil, stamps, product_id, price_key, resolution, trend, avg30, updated
+    SELECT key, upstream_id, type, subtype, size, foil, stamps, product_id, price_key, price_source, resolution, trend, avg30, updated
     FROM payload_rows
-    WHERE upstream_id <> ''
+    WHERE key NOT LIKE 'legacy:%'
        OR NOT EXISTS (
            SELECT 1
            FROM catalog_card_variants
            WHERE card_id = $2::uuid
-             AND tcgdex_variant_id IS NOT NULL AND is_active
+             AND source_key NOT LIKE 'legacy:%' AND is_active
        )
 ), retired AS (
     UPDATE catalog_card_variants
@@ -553,17 +565,19 @@ WITH payload_rows AS (
 )
 INSERT INTO catalog_card_prices (
     variant_id, cardmarket_product_id, source_price_key,
-    resolution, trend, avg30, source_updated_at
+    price_source, resolution, trend, avg30, source_updated_at
 )
 SELECT
     variants.id, incoming.product_id, NULLIF(incoming.price_key, ''),
-    incoming.resolution, incoming.trend, incoming.avg30, incoming.updated
+    NULLIF(incoming.price_source, ''), incoming.resolution,
+    incoming.trend, incoming.avg30, incoming.updated
 FROM variants
 JOIN incoming ON incoming.key = variants.source_key
 ON CONFLICT (variant_id, observed_on) DO UPDATE
 SET
     cardmarket_product_id = EXCLUDED.cardmarket_product_id,
     source_price_key = EXCLUDED.source_price_key,
+    price_source = EXCLUDED.price_source,
     resolution = EXCLUDED.resolution,
     trend = EXCLUDED.trend,
     avg30 = EXCLUDED.avg30,
@@ -600,6 +614,25 @@ func (q *Queries) TryCatalogLock(ctx context.Context) (bool, error) {
 	var locked bool
 	err := row.Scan(&locked)
 	return locked, err
+}
+
+const updateCatalogMarketplace = `-- name: UpdateCatalogMarketplace :exec
+UPDATE catalog_cards
+SET cardmarket_reference = $1::jsonb,
+    cardmarket_product_ids = $2::bigint[]
+WHERE id = $3::uuid
+`
+
+type UpdateCatalogMarketplaceParams struct {
+	Reference  []byte
+	ProductIds []int64
+	CardID     uuid.UUID
+}
+
+// Replace the parent reference and all declared IDs together with the card import.
+func (q *Queries) UpdateCatalogMarketplace(ctx context.Context, arg UpdateCatalogMarketplaceParams) error {
+	_, err := q.db.Exec(ctx, updateCatalogMarketplace, arg.Reference, arg.ProductIds, arg.CardID)
+	return err
 }
 
 const upsertCatalogCard = `-- name: UpsertCatalogCard :one

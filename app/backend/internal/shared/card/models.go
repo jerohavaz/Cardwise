@@ -10,13 +10,14 @@ import (
 
 // Card contains the stored metadata and internal object keys, not public URLs.
 type Card struct {
-	ID        uuid.UUID `json:"id"`
-	IsActive  bool      `json:"isActive"`
-	Locale    string    `json:"locale"`
-	Data      CardData  `json:"data"`
-	Variants  []Variant `json:"variants"`
-	ImageLow  *string   `json:"imageLow"`
-	ImageHigh *string   `json:"imageHigh"`
+	ID               uuid.UUID            `json:"id"`
+	IsActive         bool                 `json:"isActive"`
+	Locale           string               `json:"locale"`
+	Data             CardData             `json:"data"`
+	Variants         []Variant            `json:"variants"`
+	ReferencePricing *CardmarketReference `json:"referencePricing" doc:"Card-level market reference, not a variant valuation"`
+	ImageLow         *string              `json:"imageLow"`
+	ImageHigh        *string              `json:"imageHigh"`
 }
 
 type CardData struct {
@@ -84,11 +85,22 @@ type CardPricing struct {
 	Cardmarket *CardmarketPrice `json:"cardmarket,omitempty"`
 }
 
+type CardmarketReference struct {
+	ProductID     int64      `json:"productId" doc:"Cardmarket product associated with the card-level reference"`
+	StandardTrend *float64   `json:"standardTrend" minimum:"0"`
+	StandardAvg30 *float64   `json:"standardAvg30" minimum:"0"`
+	FoilTrend     *float64   `json:"foilTrend" minimum:"0"`
+	FoilAvg30     *float64   `json:"foilAvg30" minimum:"0"`
+	Updated       *time.Time `json:"updated"`
+	Currency      string     `json:"currency" enum:"EUR"`
+}
+
 type CardmarketPrice struct {
 	Trend          *float64   `json:"trend" minimum:"0" doc:"Trend price in EUR; null if unavailable"`
 	Avg30          *float64   `json:"avg30" minimum:"0" doc:"30-day average in EUR; null if unavailable"`
-	Resolution     string     `json:"resolution" enum:"mapped,shared,unavailable" doc:"Reliability of the price-to-variant mapping. mapped: variant-specific price; shared: price shared across multiple variants; unavailable: no reliable price."`
-	SourcePriceKey *string    `json:"sourcePriceKey"`
+	Resolution     string     `json:"resolution" enum:"mapped,shared,unavailable" doc:"Reliability of the price-to-variant mapping. mapped: price attributable to the variant; shared: price shared across multiple variants; unavailable: no reliable price."`
+	SourcePriceKey *string    `json:"sourcePriceKey" enum:"standard,foil"`
+	Source         *string    `json:"source" enum:"variant,card" doc:"Upstream variant price or conservative card-level fallback; null if unavailable"`
 	Currency       string     `json:"currency"`
 	FetchedAt      time.Time  `json:"fetchedAt"`
 	Updated        *time.Time `json:"updated" doc:"Upstream price update timestamp"`
