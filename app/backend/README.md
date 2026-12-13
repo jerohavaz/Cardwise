@@ -113,8 +113,8 @@ Snapshots contain catalog metadata, price history and stored images, but no user
 docker compose exec -T backend /cardwise catalog-export > catalog-seed.tar.gz
 sha256sum catalog-seed.tar.gz > catalog-seed.sha256
 
-gh release create catalog-v2 catalog-seed.tar.gz catalog-seed.sha256 \
-  --title "Catalog Snapshot v2" --notes "Catalog seed" \
+gh release create catalog-v3 catalog-seed.tar.gz catalog-seed.sha256 \
+  --title "Catalog Snapshot v3" --notes "Catalog seed" \
   --prerelease --latest=false
 ```
 
@@ -123,7 +123,7 @@ Upload only data and artwork you may redistribute. Release assets must be under 
 **Automatic import:** set the public release URL and optional checksum in `.env`:
 
 ```dotenv
-CATALOG_SNAPSHOT_URL=https://github.com/jerohavaz/CardHub/releases/download/catalog-v2/catalog-seed.tar.gz
+CATALOG_SNAPSHOT_URL=https://github.com/jerohavaz/CardHub/releases/download/catalog-v3/catalog-seed.tar.gz
 CATALOG_SNAPSHOT_SHA256=
 ```
 
@@ -132,7 +132,7 @@ Run `make up` (development) or the normal production startup. An empty catalog r
 **Manual import** from a private release or a local archive:
 
 ```sh
-gh release download catalog-v2 --pattern 'catalog-seed*'
+gh release download catalog-v3 --pattern 'catalog-seed*'
 sha256sum -c catalog-seed.sha256
 
 docker compose up -d --wait postgres seaweedfs
