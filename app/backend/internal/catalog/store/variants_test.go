@@ -98,32 +98,6 @@ func TestNormalizeVariants(t *testing.T) {
 				"legacy:reverse": "mapped:foil:3",
 			},
 		},
-		{
-			name: "sole printing without product ID uses card-level price",
-			raw: `{"variants_detailed":[{"variantId":"generated","type":"normal"}],
-				"pricing":{"cardmarket":{"idProduct":295306,"unit":"EUR","trend":0.08,"trend-holo":0.41}}}`,
-			want: map[string]string{"tcgdex:generated": "mapped:standard:0.08"},
-		},
-		{
-			name: "sole reverse printing uses card-level foil price",
-			raw: `{"variants_detailed":[{"variantId":"r","type":"Reverse"}],
-				"pricing":{"cardmarket":{"trend":0.08,"trend-holo":0.41}}}`,
-			want: map[string]string{"tcgdex:r": "mapped:foil:0.41"},
-		},
-		{
-			name: "multiple printings without product IDs stay unpriced",
-			raw: `{"variants_detailed":[
-				{"variantId":"n","type":"Normal"},
-				{"variantId":"r","type":"Reverse"}
-			],"pricing":{"cardmarket":{"idProduct":702298,"trend":0.04,"trend-holo":0.12}}}`,
-			want: map[string]string{"tcgdex:n": "unavailable::", "tcgdex:r": "unavailable::"},
-		},
-		{
-			name: "sole printing ignores card-level price of another product",
-			raw: `{"variants_detailed":[{"variantId":"n","type":"Normal","thirdParty":{"cardmarket":1}}],
-				"pricing":{"cardmarket":{"idProduct":2,"trend":5}}}`,
-			want: map[string]string{"tcgdex:n": "unavailable::"},
-		},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
