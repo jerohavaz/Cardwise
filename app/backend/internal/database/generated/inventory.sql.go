@@ -12,53 +12,42 @@ import (
 	"github.com/google/uuid"
 )
 
-const activeCatalogCardExists = `-- name: ActiveCatalogCardExists :one
+const activeCatalogVariantExists = `-- name: ActiveCatalogVariantExists :one
 SELECT EXISTS (
     SELECT 1
-    FROM catalog_cards
-    WHERE id = $1::uuid
-      AND is_active
+    FROM catalog_card_variants v
+    JOIN catalog_cards c ON c.id = v.card_id
+    WHERE v.id = $1::uuid
+      AND v.is_active AND c.is_active
 )
 `
 
-func (q *Queries) ActiveCatalogCardExists(ctx context.Context, id uuid.UUID) (bool, error) {
-	row := q.db.QueryRow(ctx, activeCatalogCardExists, id)
+func (q *Queries) ActiveCatalogVariantExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, activeCatalogVariantExists, id)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
 }
 
 const addInventoryEntry = `-- name: AddInventoryEntry :one
-INSERT INTO inventory_entries (
-    user_id,
-    card_id,
-    variant,
-    quantity
-)
-SELECT
-    $1::uuid,
-    c.id,
-    $2::text,
-    $3::integer
-FROM catalog_cards c
-WHERE c.id = $4::uuid
-  AND c.is_active
-ON CONFLICT (user_id, card_id, variant) DO UPDATE
+INSERT INTO inventory_entries (user_id, variant_id, quantity)
+SELECT $1::uuid, v.id, $2::integer
+FROM catalog_card_variants v
+JOIN catalog_cards c ON c.id = v.card_id
+WHERE v.id = $3::uuid
+  AND v.is_active AND c.is_active
+ON CONFLICT (user_id, variant_id) DO UPDATE
 SET
     quantity = inventory_entries.quantity + EXCLUDED.quantity,
     updated_at = NOW()
 WHERE inventory_entries.quantity + EXCLUDED.quantity <= 9999
-RETURNING
-    id,
-    -- xmax is zero only for freshly inserted rows.
-    (xmax = 0)::boolean AS created
+RETURNING id, (xmax = 0)::boolean AS created
 `
 
 type AddInventoryEntryParams struct {
-	UserID   uuid.UUID
-	Variant  string
-	Quantity int32
-	CardID   uuid.UUID
+	UserID    uuid.UUID
+	Quantity  int32
+	VariantID uuid.UUID
 }
 
 type AddInventoryEntryRow struct {
@@ -67,39 +56,10 @@ type AddInventoryEntryRow struct {
 }
 
 func (q *Queries) AddInventoryEntry(ctx context.Context, arg AddInventoryEntryParams) (AddInventoryEntryRow, error) {
-	row := q.db.QueryRow(ctx, addInventoryEntry,
-		arg.UserID,
-		arg.Variant,
-		arg.Quantity,
-		arg.CardID,
-	)
+	row := q.db.QueryRow(ctx, addInventoryEntry, arg.UserID, arg.Quantity, arg.VariantID)
 	var i AddInventoryEntryRow
 	err := row.Scan(&i.ID, &i.Created)
 	return i, err
-}
-
-const changeInventoryQuantity = `-- name: ChangeInventoryQuantity :one
-UPDATE inventory_entries
-SET
-    quantity = quantity + $1::integer,
-    updated_at = NOW()
-WHERE id = $2::uuid
-  AND user_id = $3::uuid
-  AND quantity + $1::integer BETWEEN 1 AND 9999
-RETURNING id
-`
-
-type ChangeInventoryQuantityParams struct {
-	Delta  int32
-	ID     uuid.UUID
-	UserID uuid.UUID
-}
-
-func (q *Queries) ChangeInventoryQuantity(ctx context.Context, arg ChangeInventoryQuantityParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, changeInventoryQuantity, arg.Delta, arg.ID, arg.UserID)
-	var id uuid.UUID
-	err := row.Scan(&id)
-	return id, err
 }
 
 const deleteInventoryEntry = `-- name: DeleteInventoryEntry :execrows
@@ -124,14 +84,14 @@ func (q *Queries) DeleteInventoryEntry(ctx context.Context, arg DeleteInventoryE
 const getInventoryEntry = `-- name: GetInventoryEntry :one
 SELECT
     e.id,
-    e.variant,
+    v.variant::jsonb AS variant,
     e.quantity,
     e.created_at,
     e.updated_at,
     c.card::jsonb AS card
 FROM inventory_entries e
-JOIN catalog_card_details c
-    ON c.id = e.card_id
+JOIN catalog_variant_details v ON v.id = e.variant_id
+JOIN catalog_card_details c ON c.id = v.card_id
 WHERE e.id = $1::uuid
   AND e.user_id = $2::uuid
 `
@@ -143,7 +103,7 @@ type GetInventoryEntryParams struct {
 
 type GetInventoryEntryRow struct {
 	ID        uuid.UUID
-	Variant   string
+	Variant   []byte
 	Quantity  int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -162,6 +122,38 @@ func (q *Queries) GetInventoryEntry(ctx context.Context, arg GetInventoryEntryPa
 		&i.Card,
 	)
 	return i, err
+}
+
+const getInventoryFilters = `-- name: GetInventoryFilters :one
+WITH owned AS (
+    SELECT c.types, c.rarity, v.type
+    FROM inventory_entries e
+    JOIN catalog_card_variants v ON v.id = e.variant_id
+    JOIN catalog_cards c ON c.id = v.card_id
+    WHERE e.user_id = $1::uuid
+)
+SELECT jsonb_build_object(
+    'types', COALESCE((
+        SELECT jsonb_agg(t ORDER BY t)
+        FROM (SELECT DISTINCT unnest(types) AS t FROM owned) options
+    ), '[]'::jsonb),
+    'rarities', COALESCE((
+        SELECT jsonb_agg(rarity ORDER BY rarity)
+        FROM (SELECT DISTINCT rarity FROM owned WHERE rarity IS NOT NULL) options
+    ), '[]'::jsonb),
+    'variants', COALESCE((
+        SELECT jsonb_agg(type ORDER BY type)
+        FROM (SELECT DISTINCT type FROM owned) options
+    ), '[]'::jsonb)
+)::jsonb AS filters
+`
+
+// Filter choices reflect the user's actual ownership, including retired printings.
+func (q *Queries) GetInventoryFilters(ctx context.Context, userID uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getInventoryFilters, userID)
+	var filters []byte
+	err := row.Scan(&filters)
+	return filters, err
 }
 
 const inventoryEntryExists = `-- name: InventoryEntryExists :one
@@ -188,14 +180,14 @@ func (q *Queries) InventoryEntryExists(ctx context.Context, arg InventoryEntryEx
 const listInventoryEntries = `-- name: ListInventoryEntries :many
 SELECT
     e.id,
-    e.variant,
+    v.variant::jsonb AS variant,
     e.quantity,
     e.created_at,
     e.updated_at,
     c.card::jsonb AS card
 FROM inventory_entries e
-JOIN catalog_card_details c
-    ON c.id = e.card_id
+JOIN catalog_variant_details v ON v.id = e.variant_id
+JOIN catalog_card_details c ON c.id = v.card_id
 WHERE e.user_id = $1::uuid
   AND (
       c.tcgdex_id = $2::text
@@ -216,15 +208,16 @@ WHERE e.user_id = $1::uuid
       $4::text = ''
       OR c.rarity = $4::text
   )
+  AND ($5::text = '' OR v.type = $5::text)
 ORDER BY
-    CASE WHEN $5::text = 'newest' THEN c.release_date END DESC NULLS LAST,
-    CASE WHEN $5::text = 'price_asc' THEN c.trend END ASC NULLS LAST,
-    CASE WHEN $5::text = 'price_desc' THEN c.trend END DESC NULLS LAST,
+    CASE WHEN $6::text = 'newest' THEN c.release_date END DESC NULLS LAST,
+    CASE WHEN $6::text = 'price_asc' THEN v.trend END ASC NULLS LAST,
+    CASE WHEN $6::text = 'price_desc' THEN v.trend END DESC NULLS LAST,
     lower(c.name),
-    e.variant,
+    v.id,
     e.id
-LIMIT $7::integer
-OFFSET $6::integer
+LIMIT $8::integer
+OFFSET $7::integer
 `
 
 type ListInventoryEntriesParams struct {
@@ -232,6 +225,7 @@ type ListInventoryEntriesParams struct {
 	Search     string
 	CardType   string
 	Rarity     string
+	Variant    string
 	Sort       string
 	PageOffset int32
 	PageLimit  int32
@@ -239,7 +233,7 @@ type ListInventoryEntriesParams struct {
 
 type ListInventoryEntriesRow struct {
 	ID        uuid.UUID
-	Variant   string
+	Variant   []byte
 	Quantity  int32
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -252,6 +246,7 @@ func (q *Queries) ListInventoryEntries(ctx context.Context, arg ListInventoryEnt
 		arg.Search,
 		arg.CardType,
 		arg.Rarity,
+		arg.Variant,
 		arg.Sort,
 		arg.PageOffset,
 		arg.PageLimit,
@@ -279,4 +274,25 @@ func (q *Queries) ListInventoryEntries(ctx context.Context, arg ListInventoryEnt
 		return nil, err
 	}
 	return items, nil
+}
+
+const setInventoryQuantity = `-- name: SetInventoryQuantity :one
+UPDATE inventory_entries
+SET quantity = $1::integer, updated_at = NOW()
+WHERE id = $2::uuid
+  AND user_id = $3::uuid
+RETURNING id
+`
+
+type SetInventoryQuantityParams struct {
+	Quantity int32
+	ID       uuid.UUID
+	UserID   uuid.UUID
+}
+
+func (q *Queries) SetInventoryQuantity(ctx context.Context, arg SetInventoryQuantityParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, setInventoryQuantity, arg.Quantity, arg.ID, arg.UserID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }

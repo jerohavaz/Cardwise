@@ -62,7 +62,7 @@ func TestCatalogPersistence(t *testing.T) {
 	prices, err := q.GetCatalogCardPriceHistory(ctx, db.GetCatalogCardPriceHistoryParams{
 		CardID: id, Provider: "cardmarket", PageLimit: 10,
 	})
-	if err != nil || len(prices) != 2 {
+	if err != nil || len(prices) != 1 {
 		t.Fatalf("prices=%v err=%v", prices, err)
 	}
 	got, err := s.GetCard(ctx, id)
@@ -84,12 +84,8 @@ func TestCatalogPersistence(t *testing.T) {
 	if _, exists := projection.Data["illustrator"]; exists {
 		t.Fatal("unused illustrator persisted")
 	}
-	var variants map[string]json.RawMessage
-	if err := json.Unmarshal(projection.Data["variants"], &variants); err != nil {
-		t.Fatal(err)
-	}
-	if _, exists := variants["extra"]; exists {
-		t.Fatal("unused variant persisted")
+	if _, exists := projection.Data["variants"]; exists {
+		t.Fatal("duplicate legacy variant flags persisted")
 	}
 	var attacks []map[string]json.RawMessage
 	if err := json.Unmarshal(projection.Data["attacks"], &attacks); err != nil {
@@ -101,37 +97,62 @@ func TestCatalogPersistence(t *testing.T) {
 	if _, exists := attacks[0]["cost"]; exists || string(attacks[0]["damage"]) != `"10+"` {
 		t.Fatalf("unexpected attack: %v", attacks[0])
 	}
-	price := got.Prices.Cardmarket
+	if len(got.Variants) != 1 || got.Variants[0].Pricing == nil {
+		t.Fatalf("missing price: %+v", got.Variants)
+	}
+	price := got.Variants[0].Pricing.Cardmarket
 	if price == nil || price.Trend == nil || *price.Trend != 1.75 || price.Avg30 == nil ||
 		*price.Avg30 != 1.4 ||
-		price.IsHolo {
+		price.Resolution != "mapped" {
 		t.Fatalf("unexpected latest pricing: %v", price)
 	}
 	filters, err := s.GetFilters(ctx, "de")
-	if err != nil || len(filters.Types) != 1 || filters.Types[0] != "Colorless" {
+	if err != nil || len(filters.Types) != 1 || filters.Types[0] != "Colorless" ||
+		len(filters.Variants) != 1 ||
+		filters.Variants[0] != "normal" {
 		t.Fatalf("filters=%v err=%v", filters, err)
 	}
-	holo := json.RawMessage(
-		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"types":["Colorless"],"pricing":{"cardmarket":{"trend":null,"avg30":99,"trend-holo":3,"avg30-holo":2.5,"updated":"2026-01-03T00:00:00Z"},"tcgplayer":{"trend":100}}}`,
+	// Verify two priced variants plus missing-price tracking.
+	multiple := json.RawMessage(
+		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants_detailed":[{"type":"Normal","variantId":"normal-1","thirdParty":{"cardmarket":1},"pricing":{"cardmarket":{"idProduct":1,"trend":1.25,"avg30":1.1}}},{"type":"Reverse","variantId":"reverse-1","thirdParty":{"cardmarket":1},"pricing":{"cardmarket":{"idProduct":1,"trend-holo":3,"avg30-holo":2.5}}},{"type":"Holo","variantId":"holo-1","thirdParty":{"cardmarket":2}}]}`,
 	)
-	if err := s.UpsertCard(ctx, "de", holo); err != nil {
+	if err := s.UpsertCard(ctx, "de", multiple); err != nil {
 		t.Fatal(err)
 	}
 	got, err = s.GetCard(ctx, id)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || len(got.Variants) != 3 {
+		t.Fatalf("variants=%v err=%v", got.Variants, err)
 	}
-	price = got.Prices.Cardmarket
-	if price == nil || price.Trend == nil || *price.Trend != 3 || price.Avg30 == nil ||
-		*price.Avg30 != 2.5 ||
-		!price.IsHolo {
-		t.Fatalf("unexpected holo pricing: %v", got.Prices)
+	for _, v := range got.Variants {
+		switch v.Type {
+		case "reverse":
+			if v.Pricing == nil || v.Pricing.Cardmarket.Trend == nil ||
+				*v.Pricing.Cardmarket.Trend != 3 {
+				t.Fatalf("incorrect reverse price: %+v", v)
+			}
+		case "holo":
+			if v.Pricing != nil {
+				t.Fatalf("unexpected holo price: %+v", v)
+			}
+		}
 	}
-	prices, err = q.GetCatalogCardPriceHistory(ctx, db.GetCatalogCardPriceHistoryParams{
-		CardID: id, Provider: "cardmarket", PageLimit: 10,
+	filtered, err := s.SearchCards(ctx, service.SearchParams{
+		Locale: "de", Variant: "reverse", Sort: "price_desc", Limit: 10,
 	})
-	if err != nil || len(prices) != 3 {
-		t.Fatalf("prices=%v err=%v", prices, err)
+	if err != nil || len(filtered) != 1 || filtered[0].ID != id {
+		t.Fatalf("variant search = %v, %v", filtered, err)
+	}
+	filters, err = s.GetFilters(ctx, "de")
+	if err != nil || len(filters.Variants) != 3 {
+		t.Fatalf("variant filters = %v, %v", filters, err)
+	}
+	for _, v := range got.Variants {
+		if v.Type == "reverse" {
+			prices, err := s.PriceHistory(ctx, id, &v.ID, "cardmarket", 10, 0)
+			if err != nil || len(prices) != 1 || prices[0].VariantID != v.ID {
+				t.Fatalf("variant history = %v, %v", prices, err)
+			}
+		}
 	}
 	assets, err := s.PendingAssets(ctx, "de")
 	if err != nil || len(assets) != 3 {

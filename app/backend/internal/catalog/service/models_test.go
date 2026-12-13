@@ -40,14 +40,10 @@ func TestCardDamageDisplayValue(t *testing.T) {
 	}
 }
 
-func TestMissingPriceAndFalseVariant(t *testing.T) {
+func TestMissingVariantPrice(t *testing.T) {
 	var card Card
-	err := json.Unmarshal([]byte(`{"data":{"variants":{"normal":false}},"pricing":{}}`), &card)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if card.Prices.Cardmarket != nil || card.Data.Variants.Normal == nil ||
-		*card.Data.Variants.Normal {
-		t.Fatalf("unexpected data: %+v", card)
+	err := json.Unmarshal([]byte(`{"variants":[{"type":"holo","pricing":null}]}`), &card)
+	if err != nil || len(card.Variants) != 1 || card.Variants[0].Pricing != nil {
+		t.Fatalf("unexpected card: %+v, %v", card, err)
 	}
 }

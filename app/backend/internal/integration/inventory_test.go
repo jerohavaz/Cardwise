@@ -7,23 +7,26 @@ import (
 	"testing"
 
 	catalogstore "cardwise/backend/internal/catalog/store"
+	"cardwise/backend/internal/shared/card"
 
 	"github.com/google/uuid"
 )
 
 type collectionEntry struct {
-	ID       uuid.UUID `json:"id"`
-	Variant  string    `json:"variant"`
-	Quantity int32     `json:"quantity"`
-	Card     struct {
-		Data struct {
-			Name string `json:"name"`
-		} `json:"data"`
-		Pricing struct {
+	ID      uuid.UUID `json:"id"`
+	Variant struct {
+		Type    string `json:"type"`
+		Pricing *struct {
 			Cardmarket *struct {
 				Trend *float64 `json:"trend"`
 			} `json:"cardmarket"`
 		} `json:"pricing"`
+	} `json:"variant"`
+	Quantity int32 `json:"quantity"`
+	Card     struct {
+		Data struct {
+			Name string `json:"name"`
+		} `json:"data"`
 	} `json:"card"`
 }
 
@@ -39,9 +42,9 @@ func seedCollectionCards(f *fixture) map[string]string {
 		f.t.Fatal(err)
 	}
 	for _, card := range []string{
-		`{"id":"sv03.5-025","localId":"025","name":"Pikachu","category":"Pokemon","types":["Lightning"],"set":{"id":"sv03.5"},"pricing":{"cardmarket":{"trend":1.5,"updated":"2026-01-02T00:00:00Z"}}}`,
-		`{"id":"sv03.5-006","localId":"006","name":"Glurak-ex","category":"Pokemon","types":["Fire"],"set":{"id":"sv03.5"},"pricing":{"cardmarket":{"trend":40,"updated":"2026-01-02T00:00:00Z"}}}`,
-		`{"id":"sv03.5-001","localId":"001","name":"Bisasam","category":"Pokemon","types":["Grass"],"set":{"id":"sv03.5"}}`,
+		`{"id":"sv03.5-025","localId":"025","name":"Pikachu","category":"Pokemon","variants":{"normal":true,"reverse":true},"types":["Lightning"],"set":{"id":"sv03.5"},"pricing":{"cardmarket":{"trend":1.5,"trend-holo":3,"updated":"2026-01-02T00:00:00Z"}}}`,
+		`{"id":"sv03.5-006","localId":"006","name":"Glurak-ex","category":"Pokemon","variants":{"holo":true},"types":["Fire"],"set":{"id":"sv03.5"},"pricing":{"cardmarket":{"trend":40,"updated":"2026-01-02T00:00:00Z"}}}`,
+		`{"id":"sv03.5-001","localId":"001","name":"Bisasam","category":"Pokemon","variants":{"normal":true},"types":["Grass"],"set":{"id":"sv03.5"}}`,
 	} {
 		if err := s.UpsertCard(f.ctx, "de", json.RawMessage(card)); err != nil {
 			f.t.Fatal(err)
@@ -50,12 +53,22 @@ func seedCollectionCards(f *fixture) map[string]string {
 	ids := map[string]string{}
 	for _, name := range []string{"Pikachu", "Glurak-ex", "Bisasam"} {
 		var id string
-		row := f.pool.QueryRow(f.ctx, "SELECT id::text FROM catalog_cards WHERE name = $1", name)
+		row := f.pool.QueryRow(
+			f.ctx,
+			"SELECT v.id::text FROM catalog_cards c JOIN catalog_card_variants v ON v.card_id = c.id WHERE c.name = $1 AND v.type <> 'reverse'",
+			name,
+		)
 		if err := row.Scan(&id); err != nil {
 			f.t.Fatal(err)
 		}
 		ids[name] = id
 	}
+	var reverse string
+	if err := f.pool.QueryRow(f.ctx, "SELECT id::text FROM catalog_card_variants WHERE type = 'reverse'").
+		Scan(&reverse); err != nil {
+		f.t.Fatal(err)
+	}
+	ids["Reverse"] = reverse
 	return ids
 }
 
@@ -84,30 +97,36 @@ func TestCollectionAdd(t *testing.T) {
 		return f.addToCollection(auth.AccessToken, body, want)
 	}
 
-	first := add(map[string]any{"cardId": pikachu}, http.StatusCreated)
-	if first.Variant != "normal" || first.Quantity != 1 || first.Card.Data.Name != "Pikachu" {
+	first := add(map[string]any{"variantId": pikachu}, http.StatusCreated)
+	if first.Variant.Type != "normal" || first.Quantity != 1 || first.Card.Data.Name != "Pikachu" {
 		t.Fatalf("unexpected entry: %+v", first)
 	}
-	if p := first.Card.Pricing.Cardmarket; p == nil || p.Trend == nil || *p.Trend != 1.5 {
-		t.Fatalf("expected price 1.5, got %+v", first.Card.Pricing)
+	if first.Variant.Pricing == nil {
+		t.Fatal("missing normal price")
+	}
+	if p := first.Variant.Pricing.Cardmarket; p == nil || p.Trend == nil || *p.Trend != 1.5 {
+		t.Fatalf("expected price 1.5, got %+v", first.Variant.Pricing)
 	}
 
-	merged := add(map[string]any{"cardId": pikachu, "quantity": 2}, http.StatusOK)
+	merged := add(map[string]any{"variantId": pikachu, "quantity": 2}, http.StatusOK)
 	if merged.ID != first.ID || merged.Quantity != 3 {
 		t.Fatalf("expected merged entry with quantity 3, got %+v", merged)
 	}
-	reverse := add(map[string]any{"cardId": pikachu, "variant": "reverse"}, http.StatusCreated)
-	if reverse.ID == first.ID {
+	reverse := add(map[string]any{"variantId": cards["Reverse"]}, http.StatusCreated)
+	if reverse.ID == first.ID || reverse.Variant.Pricing == nil ||
+		reverse.Variant.Pricing.Cardmarket == nil ||
+		reverse.Variant.Pricing.Cardmarket.Trend == nil ||
+		*reverse.Variant.Pricing.Cardmarket.Trend != 3 {
 		t.Fatal("expected separate entry for reverse variant")
 	}
-	unpriced := add(map[string]any{"cardId": cards["Bisasam"]}, http.StatusCreated)
-	if unpriced.Card.Pricing.Cardmarket != nil {
-		t.Fatalf("expected no price, got %+v", unpriced.Card.Pricing.Cardmarket)
+	unpriced := add(map[string]any{"variantId": cards["Bisasam"]}, http.StatusCreated)
+	if unpriced.Variant.Pricing != nil {
+		t.Fatalf("expected no price, got %+v", unpriced.Variant.Pricing)
 	}
 
-	add(map[string]any{"cardId": uuid.NewString()}, http.StatusNotFound)
-	add(map[string]any{"cardId": pikachu, "variant": "gold"}, http.StatusUnprocessableEntity)
-	add(map[string]any{"cardId": pikachu, "quantity": 9997}, http.StatusConflict)
+	add(map[string]any{"variantId": uuid.NewString()}, http.StatusNotFound)
+	add(map[string]any{"variantId": "gold"}, http.StatusUnprocessableEntity)
+	add(map[string]any{"variantId": pikachu, "quantity": 9997}, http.StatusConflict)
 }
 
 func TestCollectionList(t *testing.T) {
@@ -115,8 +134,16 @@ func TestCollectionList(t *testing.T) {
 	cards := seedCollectionCards(f)
 	_, auth := f.signIn(testEmail)
 	for _, name := range []string{"Pikachu", "Glurak-ex", "Bisasam"} {
-		body := map[string]any{"cardId": cards[name]}
+		body := map[string]any{"variantId": cards[name]}
 		f.addToCollection(auth.AccessToken, body, http.StatusCreated)
+	}
+
+	filters := decode[card.Filters](
+		t,
+		f.http("GET", "/v1/collection/filters", nil, auth.AccessToken, http.StatusOK),
+	)
+	if fmt.Sprint(filters.Variants) != "[holo normal]" {
+		t.Fatalf("unexpected owned filters: %+v", filters)
 	}
 
 	for _, tc := range []struct{ query, want string }{
@@ -124,6 +151,7 @@ func TestCollectionList(t *testing.T) {
 		{"?q=pika", "[Pikachu]"},
 		{"?q=006", "[Glurak-ex]"},
 		{"?type=Fire", "[Glurak-ex]"},
+		{"?variant=holo", "[Glurak-ex]"},
 		{"?sort=price_desc", "[Glurak-ex Pikachu Bisasam]"},
 	} {
 		got := fmt.Sprint(f.collectionNames(auth.AccessToken, tc.query))
@@ -138,17 +166,18 @@ func TestCollectionQuantityAndDelete(t *testing.T) {
 	cards := seedCollectionCards(f)
 	_, auth := f.signIn(testEmail)
 	access := auth.AccessToken
-	body := map[string]any{"cardId": cards["Pikachu"]}
+	body := map[string]any{"variantId": cards["Pikachu"]}
 	entry := f.addToCollection(access, body, http.StatusCreated)
 	path := "/v1/collection/" + entry.ID.String()
 
-	rec := f.http("PATCH", path, map[string]any{"delta": 1}, access, http.StatusOK)
+	rec := f.http("PATCH", path, map[string]any{"quantity": 2}, access, http.StatusOK)
 	if up := decode[collectionEntry](t, rec); up.Quantity != 2 {
 		t.Fatalf("expected quantity 2, got %d", up.Quantity)
 	}
-	f.http("PATCH", path, map[string]any{"delta": -1}, access, http.StatusOK)
-	f.http("PATCH", path, map[string]any{"delta": -1}, access, http.StatusConflict)
-	f.http("PATCH", path, map[string]any{"delta": 2}, access, http.StatusUnprocessableEntity)
+	f.http("PATCH", path, map[string]any{"quantity": 1}, access, http.StatusOK)
+	f.http("PATCH", path, map[string]any{"quantity": 1}, access, http.StatusOK)
+	f.http("PATCH", path, map[string]any{"quantity": 0}, access, http.StatusUnprocessableEntity)
+	f.http("PATCH", path, map[string]any{"quantity": 10000}, access, http.StatusUnprocessableEntity)
 
 	f.http("DELETE", path, nil, access, http.StatusNoContent)
 	f.http("DELETE", path, nil, access, http.StatusNotFound)
@@ -157,19 +186,46 @@ func TestCollectionQuantityAndDelete(t *testing.T) {
 	}
 }
 
+func TestInactivePrintingRemainsOwned(t *testing.T) {
+	f := setup(t)
+	cards := seedCollectionCards(f)
+	_, auth := f.signIn(testEmail)
+	body := map[string]any{"variantId": cards["Reverse"]}
+	entry := f.addToCollection(auth.AccessToken, body, http.StatusCreated)
+	if _, err := f.pool.Exec(
+		f.ctx,
+		"UPDATE catalog_card_variants SET is_active = FALSE WHERE id = $1::uuid",
+		cards["Reverse"],
+	); err != nil {
+		t.Fatal(err)
+	}
+	names := f.collectionNames(auth.AccessToken, "?variant=reverse")
+	if fmt.Sprint(names) != "[Pikachu]" {
+		t.Fatalf("inactive ownership disappeared: %v", names)
+	}
+	f.addToCollection(auth.AccessToken, body, http.StatusNotFound)
+	f.http(
+		"PATCH",
+		"/v1/collection/"+entry.ID.String(),
+		map[string]any{"quantity": 4},
+		auth.AccessToken,
+		http.StatusOK,
+	)
+}
+
 func TestCollectionOtherUser(t *testing.T) {
 	f := setup(t)
 	cards := seedCollectionCards(f)
 	_, owner := f.signIn(testEmail)
 	_, other := f.signIn("other@example.com")
-	body := map[string]any{"cardId": cards["Pikachu"]}
+	body := map[string]any{"variantId": cards["Pikachu"]}
 	entry := f.addToCollection(owner.AccessToken, body, http.StatusCreated)
 	path := "/v1/collection/" + entry.ID.String()
 
 	if names := f.collectionNames(other.AccessToken, ""); len(names) != 0 {
 		t.Fatalf("other user sees foreign entries: %v", names)
 	}
-	f.http("PATCH", path, map[string]any{"delta": 1}, other.AccessToken, http.StatusNotFound)
+	f.http("PATCH", path, map[string]any{"quantity": 2}, other.AccessToken, http.StatusNotFound)
 	f.http("DELETE", path, nil, other.AccessToken, http.StatusNotFound)
 	if names := f.collectionNames(owner.AccessToken, ""); len(names) != 1 {
 		t.Fatalf("owner entry was changed: %v", names)

@@ -8,8 +8,8 @@ import (
 
 	"cardwise/backend/internal/api/middleware"
 	"cardwise/backend/internal/api/response"
-	cataloghttp "cardwise/backend/internal/catalog/http"
 	inventory "cardwise/backend/internal/inventory/service"
+	"cardwise/backend/internal/shared/card"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/google/uuid"
@@ -19,18 +19,19 @@ import (
 const operationTimeout = 5 * time.Second
 
 type entryBody struct {
-	ID        string                   `json:"id" format:"uuid" doc:"Collection entry UUID"`
-	Variant   string                   `json:"variant" enum:"normal,reverse,holo,firstEdition,wPromo"`
-	Quantity  int32                    `json:"quantity" minimum:"1" maximum:"9999"`
-	AddedAt   time.Time                `json:"addedAt"`
-	UpdatedAt time.Time                `json:"updatedAt"`
-	Card      cataloghttp.CardResponse `json:"card" doc:"Catalog card, including the latest available price"`
+	ID        string            `json:"id" format:"uuid" doc:"Collection entry UUID"`
+	Variant   card.Variant      `json:"variant"`
+	Quantity  int32             `json:"quantity" minimum:"1" maximum:"9999"`
+	AddedAt   time.Time         `json:"addedAt"`
+	UpdatedAt time.Time         `json:"updatedAt"`
+	Card      card.CardResponse `json:"card" doc:"Catalog card, including the latest available price"`
 }
 
 type listInput struct {
 	Q        string `query:"q" maxLength:"120" doc:"Card name, set name or card number"`
 	Limit    int32  `query:"limit" default:"30" minimum:"1" maximum:"100"`
 	CardType string `query:"type" maxLength:"80"`
+	Variant  string `query:"variant" maxLength:"120"`
 	Rarity   string `query:"rarity" maxLength:"120"`
 	Sort     string `query:"sort" default:"name" enum:"name,newest,price_asc,price_desc"`
 	Offset   int32  `query:"offset" default:"0" minimum:"0" maximum:"2147483647"`
@@ -38,9 +39,8 @@ type listInput struct {
 
 type addInput struct {
 	Body struct {
-		CardID   string `json:"cardId" format:"uuid" doc:"Catalog card UUID"`
-		Variant  string `json:"variant,omitempty" default:"normal" enum:"normal,reverse,holo,firstEdition,wPromo"`
-		Quantity int32  `json:"quantity,omitempty" default:"1" minimum:"1" maximum:"9999"`
+		VariantID string `json:"variantId" format:"uuid" doc:"Catalog printing UUID"`
+		Quantity  int32  `json:"quantity,omitempty" default:"1" minimum:"1" maximum:"9999"`
 	}
 }
 
@@ -51,7 +51,7 @@ type entryInput struct {
 type changeInput struct {
 	ID   string `path:"id" format:"uuid" doc:"Collection entry UUID"`
 	Body struct {
-		Delta int32 `json:"delta" enum:"-1,1" doc:"+1 or -1; decreasing below 1 is rejected, use DELETE instead"`
+		Quantity int32 `json:"quantity" minimum:"1" maximum:"9999" doc:"New absolute quantity; use DELETE to remove"`
 	}
 }
 
@@ -66,6 +66,26 @@ type (
 
 func Register(h huma.API, svc *inventory.Service, logger *zap.Logger) {
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "get-collection-filters",
+		Method:      http.MethodGet,
+		Path:        "/v1/collection/filters",
+		Summary:     "Get filters for the user's owned printings",
+		Tags:        []string{"Collection"},
+	}), func(ctx context.Context, in *struct{}) (*struct{ Body card.Filters }, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		filters, err := svc.Filters(ctx, userID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &struct{ Body card.Filters }{Body: filters}, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
 		OperationID: "list-collection",
 		Method:      http.MethodGet,
 		Path:        "/v1/collection",
@@ -79,7 +99,7 @@ func Register(h huma.API, svc *inventory.Service, logger *zap.Logger) {
 		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 		defer cancel()
 		entries, err := svc.List(ctx, userID, inventory.ListParams{
-			Query: in.Q, CardType: in.CardType, Rarity: in.Rarity,
+			Query: in.Q, CardType: in.CardType, Rarity: in.Rarity, Variant: in.Variant,
 			Sort: in.Sort, Limit: in.Limit, Offset: in.Offset,
 		})
 		if err != nil {
@@ -107,13 +127,13 @@ func Register(h huma.API, svc *inventory.Service, logger *zap.Logger) {
 		if err != nil {
 			return nil, err
 		}
-		cardID, err := parseID(in.Body.CardID)
+		variantID, err := parseID(in.Body.VariantID)
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
 		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 		defer cancel()
-		entry, created, err := svc.Add(ctx, userID, cardID, in.Body.Variant, in.Body.Quantity)
+		entry, created, err := svc.Add(ctx, userID, variantID, in.Body.Quantity)
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
@@ -128,8 +148,8 @@ func Register(h huma.API, svc *inventory.Service, logger *zap.Logger) {
 		OperationID: "change-collection-quantity",
 		Method:      http.MethodPatch,
 		Path:        "/v1/collection/{id}",
-		Summary:     "Increase or decrease the quantity of a collection entry by one",
-		Description: "Returns 409 if the quantity would drop below 1 or exceed 9999. " +
+		Summary:     "Set the absolute quantity of a collection entry",
+		Description: "Quantity must be between 1 and 9999. " +
 			"An entry is never removed here; use DELETE after the user confirmed.",
 		Tags:   []string{"Collection"},
 		Errors: []int{400, 401, 404, 409, 422},
@@ -144,7 +164,7 @@ func Register(h huma.API, svc *inventory.Service, logger *zap.Logger) {
 		}
 		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 		defer cancel()
-		entry, err := svc.ChangeQuantity(ctx, userID, id, in.Body.Delta)
+		entry, err := svc.SetQuantity(ctx, userID, id, in.Body.Quantity)
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
@@ -184,7 +204,7 @@ func toEntryBody(e inventory.Entry) entryBody {
 		Quantity:  e.Quantity,
 		AddedAt:   e.CreatedAt,
 		UpdatedAt: e.UpdatedAt,
-		Card:      cataloghttp.CardOutput(e.Card),
+		Card:      card.CardOutput(e.Card),
 	}
 }
 
@@ -200,14 +220,12 @@ func publicError(err error, logger *zap.Logger) error {
 	switch {
 	case errors.Is(err, inventory.ErrInvalidID):
 		return huma.Error400BadRequest("invalid ID")
-	case errors.Is(err, inventory.ErrInvalidVariant),
-		errors.Is(err, inventory.ErrInvalidQuantity),
-		errors.Is(err, inventory.ErrInvalidDelta):
+	case errors.Is(err, inventory.ErrInvalidQuantity):
 		return huma.Error400BadRequest(err.Error())
 	case errors.Is(err, inventory.ErrNotFound):
 		return huma.Error404NotFound("collection entry not found")
-	case errors.Is(err, inventory.ErrCardNotFound):
-		return huma.Error404NotFound("card not found")
+	case errors.Is(err, inventory.ErrVariantNotFound):
+		return huma.Error404NotFound("active card variant not found")
 	case errors.Is(err, inventory.ErrQuantityLimit):
 		return huma.Error409Conflict("quantity must stay between 1 and 9999")
 	default:

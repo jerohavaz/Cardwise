@@ -60,16 +60,16 @@ func TestCatalogOpenAPITypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, fields := range map[string][]string{
-		"CardData":        {"id", "name", "localId", "category", "set", "attacks", "abilities", "variants"},
+		"CardData":        {"id", "name", "localId", "category", "set", "attacks", "abilities"},
 		"CatalogSet":      {"uuid", "id", "logo", "releaseDate", "serie"},
 		"CatalogSeries":   {"id", "name"},
 		"Attack":          {"name", "damage", "effect"},
 		"Ability":         {"name", "effect"},
-		"Variants":        {"normal", "reverse", "holo", "firstEdition", "wPromo"},
+		"Variant":         {"id", "type", "subtype", "stamps", "pricing", "isActive"},
 		"CardPricing":     {"cardmarket"},
-		"CardmarketPrice": {"trend", "avg30", "isHolo", "updated"},
-		"PriceSnapshot":   {"provider", "currency", "pricing", "fetchedAt", "sourceUpdatedAt"},
-		"Filters":         {"types", "rarities"},
+		"CardmarketPrice": {"trend", "avg30", "resolution", "sourcePriceKey", "updated"},
+		"PriceSnapshot":   {"variantId", "provider", "currency", "pricing", "fetchedAt", "sourceUpdatedAt"},
+		"Filters":         {"types", "rarities", "variants"},
 	} {
 		schema, ok := spec.Components.Schemas[name]
 		if !ok {

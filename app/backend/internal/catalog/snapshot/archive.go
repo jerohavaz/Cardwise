@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	formatVersion = 1
+	formatVersion = 2
 	maxManifest   = 64 << 10
 	maxTable      = 256 << 20
 	maxAsset      = 16 << 20
