@@ -8,6 +8,21 @@ plugins {
     alias(libs.plugins.kotlinSerialization)
 }
 
+// The backend address is baked in at build time, e.g. `CARDWISE_API_URL=https://example.org/ ./gradlew ...`.
+val apiBaseUrl = providers.environmentVariable("CARDWISE_API_URL").orElse("http://localhost:8080/")
+
+val generateBuildConfig by tasks.registering {
+    val url = apiBaseUrl
+    val dir = layout.buildDirectory.dir("generated/buildConfig")
+    inputs.property("apiBaseUrl", url)
+    outputs.dir(dir)
+    doLast {
+        val file = dir.get().file("cardwise/BuildConfig.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText("package cardwise\n\ninternal const val ApiBaseUrl = \"${url.get()}\"\n")
+    }
+}
+
 kotlin {
     listOf(
         iosArm64(),
@@ -41,6 +56,9 @@ kotlin {
     }
     
     sourceSets {
+        commonMain {
+            kotlin.srcDir(generateBuildConfig)
+        }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)

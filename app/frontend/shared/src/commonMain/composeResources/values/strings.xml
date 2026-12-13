@@ -25,4 +25,40 @@
     <!-- Karten -->
     <string name="card_details">Details zu %1$s</string>
     <string name="card_add_to_collection">%1$s zur Sammlung hinzufügen</string>
+
+    <!-- Anmeldung -->
+    <string name="auth_email_title">Willkommen bei Cardwise</string>
+    <string name="auth_email_subtitle">Melde dich mit deiner E-Mail-Adresse an. Wir schicken dir einen Code, ein Passwort brauchst du nicht.</string>
+    <string name="auth_email_label">E-Mail-Adresse</string>
+    <string name="auth_email_placeholder">name@beispiel.de</string>
+    <string name="auth_email_submit">Code senden</string>
+    <string name="auth_email_hint">Neu hier? Mit dem Code wird automatisch ein Konto für dich angelegt.</string>
+    <string name="auth_code_title">Code eingeben</string>
+    <string name="auth_code_subtitle">Wir haben dir einen 6-stelligen Code an %1$s geschickt.</string>
+    <string name="auth_code_label">Bestätigungscode</string>
+    <string name="auth_code_placeholder">6-stelliger Code</string>
+    <string name="auth_code_submit">Bestätigen</string>
+    <string name="auth_code_resend">Code erneut senden</string>
+    <string name="auth_code_resend_in">Erneut senden in %1$d s</string>
+    <string name="auth_username_title">Wähle deinen Benutzernamen</string>
+    <string name="auth_username_subtitle">Unter diesem Namen finden dich deine Freunde beim Tauschen.</string>
+    <string name="auth_username_label">Benutzername</string>
+    <string name="auth_username_placeholder">z. B. alex_sammelt</string>
+    <string name="auth_username_hint">3–30 Zeichen: Buchstaben, Zahlen und _</string>
+    <string name="auth_username_submit">Weiter</string>
+    <string name="auth_busy">Einen Moment …</string>
+
+    <!-- Anmeldung: Fehler -->
+    <string name="auth_error_invalid_email">Bitte gib eine gültige E-Mail-Adresse ein.</string>
+    <string name="auth_error_wrong_code">Der Code ist falsch oder abgelaufen.</string>
+    <string name="auth_error_too_many_requests">Zu viele Anfragen. Bitte warte kurz und versuch es dann noch einmal.</string>
+    <string name="auth_error_username_taken">Dieser Benutzername ist schon vergeben.</string>
+    <string name="auth_error_invalid_username">Der Benutzername erfüllt die Regeln nicht.</string>
+    <string name="auth_error_network">Keine Verbindung zum Server. Prüfe deine Internetverbindung.</string>
+    <string name="auth_error_unknown">Etwas ist schiefgelaufen. Bitte versuch es noch einmal.</string>
+
+    <!-- Startseite (Platzhalter) -->
+    <string name="home_signed_in_as">Angemeldet als @%1$s</string>
+    <string name="home_placeholder">Hier kommt bald die Startseite hin.</string>
+    <string name="action_logout">Abmelden</string>
 </resources>

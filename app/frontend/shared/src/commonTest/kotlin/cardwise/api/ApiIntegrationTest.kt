@@ -1,6 +1,6 @@
 package cardwise.api
 
-import cardwise.auth.TokenStore
+import cardwise.auth.MemoryTokenStore
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
@@ -41,12 +41,4 @@ class ApiIntegrationTest {
         val error = assertFailsWith<ClientRequestException> { api.me() }
         assertEquals(HttpStatusCode.Unauthorized, error.response.status)
     }
-}
-
-/** Keeps the tokens in memory, so the test needs no platform storage. */
-private class MemoryTokenStore : TokenStore {
-    private var tokens: Tokens? = null
-    override fun save(tokens: Tokens) { this.tokens = tokens }
-    override fun load(): Tokens? = tokens
-    override fun clear() { tokens = null }
 }

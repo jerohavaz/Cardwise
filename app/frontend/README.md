@@ -31,17 +31,17 @@ Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
 1. Start the backend (see the [Backend README](../backend/README.md)):
    `docker compose up -d` in `app/backend`
 2. Check that it runs: [localhost:8080/healthz](http://localhost:8080/healthz) shows `ok`.
-3. Use this base URL for `Api(...)`:
-   - Android emulator: `http://10.0.2.2:8080/`
-   - iOS simulator: `http://localhost:8080/`
-
-If the Android emulator can't reach `10.0.2.2`, forward the port and use `http://localhost:8080/` instead:
+3. The app talks to `http://localhost:8080/` by default, set `CARDWISE_API_URL` when building to use another backend.
+   - iOS simulator: works as it is.
+   - Android emulator or USB device: forward the port once after it has started.
 
 ```shell
 adb reverse tcp:8080 tcp:8080
 ```
 
-The forwarding is lost when the emulator restarts.
+The forwarding is lost when the emulator restarts. Without it the sign-in screen shows "Keine Verbindung zum Server".
+
+In development the backend does not send emails; it writes the sign-in code to its log (`make logs` in `app/backend`).
 
 To verify the connection, run the integration test (needs the running backend):
 
