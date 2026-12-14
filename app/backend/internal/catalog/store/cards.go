@@ -31,6 +31,7 @@ func (s *Store) SearchCards(ctx context.Context, p service.SearchParams) ([]serv
 		Search:     p.Query,
 		CardType:   p.CardType,
 		Rarity:     p.Rarity,
+		Variant:    p.Variant,
 		Sort:       p.Sort,
 		PageLimit:  p.Limit,
 		PageOffset: p.Offset,

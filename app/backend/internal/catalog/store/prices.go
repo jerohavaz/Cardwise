@@ -12,6 +12,7 @@ import (
 func (s *Store) PriceHistory(
 	ctx context.Context,
 	id uuid.UUID,
+	variantID *uuid.UUID,
 	provider string,
 	limit, offset int32,
 ) ([]service.PriceSnapshot, error) {
@@ -19,6 +20,7 @@ func (s *Store) PriceHistory(
 		ctx,
 		db.GetCatalogCardPriceHistoryParams{
 			CardID:     id,
+			VariantID:  variantID,
 			Provider:   provider,
 			PageLimit:  limit,
 			PageOffset: offset,

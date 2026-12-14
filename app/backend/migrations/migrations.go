@@ -12,12 +12,12 @@ import (
 	"github.com/pressly/goose/v3/lock"
 )
 
-//go:embed example/*.sql identity/*.sql catalog/*.sql
+//go:embed example/*.sql identity/*.sql catalog/*.sql inventory/*.sql
 var files embed.FS
 
 // Up migrates each domain in dependency order, preserving its version table.
 func Up(ctx context.Context, db *sql.DB) error {
-	for _, module := range []string{"example", "identity", "catalog"} {
+	for _, module := range []string{"example", "identity", "catalog", "inventory"} {
 		source, err := fs.Sub(files, module)
 		if err != nil {
 			return err

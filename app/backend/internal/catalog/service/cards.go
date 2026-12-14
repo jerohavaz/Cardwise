@@ -13,6 +13,7 @@ func (s *Service) GetCard(ctx context.Context, id uuid.UUID) (Card, error) {
 
 func (s *Service) SearchCards(ctx context.Context, params SearchParams) ([]Card, error) {
 	params.Query = strings.TrimSpace(params.Query)
+	params.Variant = strings.ToLower(strings.TrimSpace(params.Variant))
 	return s.repo.SearchCards(ctx, params)
 }
 

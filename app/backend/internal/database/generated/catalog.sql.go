@@ -95,7 +95,7 @@ WHERE id = $1::uuid
 // ============================================================
 // Card Retrieval and Search
 // ============================================================
-// Retrieves an active card with its set, series and latest stored price.
+// Retrieves a card, including inactive cards still owned by users.
 func (q *Queries) GetCatalogCard(ctx context.Context, id uuid.UUID) ([]byte, error) {
 	row := q.db.QueryRow(ctx, getCatalogCard, id)
 	var card []byte
@@ -105,40 +105,55 @@ func (q *Queries) GetCatalogCard(ctx context.Context, id uuid.UUID) ([]byte, err
 
 const getCatalogCardPriceHistory = `-- name: GetCatalogCardPriceHistory :many
 SELECT jsonb_build_object(
+    'variantId', p.variant_id,
     'provider', 'cardmarket',
     'currency', 'EUR',
-    'sourceUpdatedAt', source_updated_at,
-    'fetchedAt', fetched_at,
+    'sourceUpdatedAt', p.source_updated_at,
+    'fetchedAt', p.fetched_at,
     'pricing', jsonb_build_object(
-        'trend', trend,
-        'avg30', avg30,
-        'isHolo', is_holo,
-        'updated', source_updated_at
+        'trend', CASE WHEN NOT conflict.detected THEN p.trend END,
+        'avg30', CASE WHEN NOT conflict.detected THEN p.avg30 END,
+        'sourcePriceKey', CASE WHEN NOT conflict.detected THEN p.source_price_key END,
+        'source', CASE WHEN NOT conflict.detected THEN p.price_source END,
+        'resolution', CASE WHEN conflict.detected THEN 'unavailable' ELSE p.resolution END,
+        'currency', 'EUR',
+        'updated', p.source_updated_at,
+        'fetchedAt', p.fetched_at
     )
 )::jsonb AS snapshot
-FROM catalog_card_prices
-WHERE card_id = $1::uuid
-  AND $2::text = 'cardmarket'
-ORDER BY
-    COALESCE(source_updated_at, fetched_at) DESC,
-    fetched_at DESC,
-    id DESC
-LIMIT $4::integer
-OFFSET $3::integer
+FROM catalog_card_prices p
+JOIN catalog_card_variants v ON v.id = p.variant_id
+JOIN catalog_cards c ON c.id = v.card_id
+CROSS JOIN LATERAL (
+    SELECT EXISTS (
+        SELECT 1
+        FROM catalog_cards other
+        WHERE other.is_active
+          AND other.tcgdex_id <> c.tcgdex_id
+          AND other.cardmarket_product_ids @> ARRAY[p.cardmarket_product_id]
+    ) AS detected
+) conflict
+WHERE v.card_id = $1::uuid
+  AND ($2::uuid IS NULL OR v.id = $2::uuid)
+  AND $3::text = 'cardmarket'
+ORDER BY p.fetched_at DESC, p.id DESC
+LIMIT $5::integer
+OFFSET $4::integer
 `
 
 type GetCatalogCardPriceHistoryParams struct {
 	CardID     uuid.UUID
+	VariantID  *uuid.UUID
 	Provider   string
 	PageOffset int32
 	PageLimit  int32
 }
 
-// Returns stored EUR Cardmarket snapshots from newest to oldest.
-// Uses the fetch timestamp when the upstream update time is missing.
+// All observations identify their variant; optional filtering selects one.
 func (q *Queries) GetCatalogCardPriceHistory(ctx context.Context, arg GetCatalogCardPriceHistoryParams) ([][]byte, error) {
 	rows, err := q.db.Query(ctx, getCatalogCardPriceHistory,
 		arg.CardID,
+		arg.VariantID,
 		arg.Provider,
 		arg.PageOffset,
 		arg.PageLimit,
@@ -187,7 +202,17 @@ SELECT jsonb_build_object(
             ) options
         ),
         '[]'::jsonb
-    )
+    ),
+    'variants', COALESCE((
+        SELECT jsonb_agg(type ORDER BY type)
+        FROM (
+            SELECT DISTINCT v.type
+            FROM catalog_card_variants v
+            JOIN catalog_cards c ON c.id = v.card_id
+            WHERE c.locale = $1::text
+              AND c.is_active AND v.is_active
+        ) options
+    ), '[]'::jsonb)
 )::jsonb AS filters
 `
 
@@ -217,79 +242,6 @@ func (q *Queries) GetCatalogSetLogo(ctx context.Context, id uuid.UUID) (string, 
 	var object_key string
 	err := row.Scan(&object_key)
 	return object_key, err
-}
-
-const insertCatalogPriceSnapshots = `-- name: InsertCatalogPriceSnapshots :exec
-
-INSERT INTO catalog_card_prices (
-    card_id,
-    trend,
-    avg30,
-    is_holo,
-    source_updated_at
-)
-SELECT
-    $1::uuid,
-    CASE WHEN use_holo THEN holo_trend ELSE normal_trend END,
-    CASE WHEN use_holo THEN holo_avg30 ELSE normal_avg30 END,
-    use_holo,
-    source_updated_at
-FROM (
-    SELECT
-        normal_trend, normal_avg30, holo_trend, holo_avg30, source_updated_at,
-        normal_trend IS NULL AND (
-            holo_trend IS NOT NULL
-            OR (normal_avg30 IS NULL AND holo_avg30 IS NOT NULL)
-        ) AS use_holo
-    FROM (
-        SELECT
-            CASE
-                WHEN jsonb_typeof(p->'trend') = 'number'
-                THEN (p->>'trend')::numeric
-            END AS normal_trend,
-            CASE
-                WHEN jsonb_typeof(p->'avg30') = 'number'
-                THEN (p->>'avg30')::numeric
-            END AS normal_avg30,
-            CASE
-                WHEN jsonb_typeof(p->'trend-holo') = 'number'
-                THEN (p->>'trend-holo')::numeric
-            END AS holo_trend,
-            CASE
-                WHEN jsonb_typeof(p->'avg30-holo') = 'number'
-                THEN (p->>'avg30-holo')::numeric
-            END AS holo_avg30,
-            NULLIF(p->>'updated', '')::timestamptz AS source_updated_at
-        FROM (
-            SELECT $2::jsonb#>'{pricing,cardmarket}' AS p
-        ) x
-        WHERE jsonb_typeof(p) = 'object'
-          AND (p->>'unit' IS NULL OR p->>'unit' = 'EUR')
-    ) metrics
-) selected
-WHERE normal_trend IS NOT NULL
-   OR normal_avg30 IS NOT NULL
-   OR holo_trend IS NOT NULL
-   OR holo_avg30 IS NOT NULL
-ON CONFLICT DO NOTHING
-`
-
-type InsertCatalogPriceSnapshotsParams struct {
-	CardID  uuid.UUID
-	Payload []byte
-}
-
-// ============================================================
-// Price History
-// ============================================================
-// Appends a Cardmarket EUR price snapshot when usable metrics exist.
-// Prefers normal trend, then holo trend; when neither exists, prefers
-// normal avg30 over holo avg30. Both metrics use the same variant.
-//
-// Conflicts are ignored so repeated imports do not duplicate snapshots.
-func (q *Queries) InsertCatalogPriceSnapshots(ctx context.Context, arg InsertCatalogPriceSnapshotsParams) error {
-	_, err := q.db.Exec(ctx, insertCatalogPriceSnapshots, arg.CardID, arg.Payload)
-	return err
 }
 
 const listPendingCatalogAssets = `-- name: ListPendingCatalogAssets :many
@@ -369,6 +321,7 @@ const searchCatalogCards = `-- name: SearchCatalogCards :many
 SELECT card::jsonb
 FROM catalog_card_details
 WHERE locale = $1::text
+  AND is_active
   AND (
       tcgdex_id = $2::text
       OR local_id = $2::text
@@ -388,14 +341,32 @@ WHERE locale = $1::text
       $4::text = ''
       OR rarity = $4::text
   )
+  AND (
+      $5::text = ''
+      OR EXISTS (
+          SELECT 1
+          FROM catalog_card_variants v
+          WHERE v.card_id = catalog_card_details.id
+            AND v.is_active
+            AND v.type = $5::text
+      )
+  )
 ORDER BY
-    CASE WHEN $5::text = 'newest' THEN release_date END DESC NULLS LAST,
-    CASE WHEN $5::text = 'price_asc' THEN trend END ASC NULLS LAST,
-    CASE WHEN $5::text = 'price_desc' THEN trend END DESC NULLS LAST,
+    CASE WHEN $6::text = 'newest' THEN release_date END DESC NULLS LAST,
+    CASE WHEN $6::text = 'price_asc' THEN (
+        SELECT min(v.trend) FROM catalog_variant_details v
+        WHERE v.card_id = catalog_card_details.id AND v.is_active
+          AND ($5::text = '' OR v.type = $5::text)
+    ) END ASC NULLS LAST,
+    CASE WHEN $6::text = 'price_desc' THEN (
+        SELECT max(v.trend) FROM catalog_variant_details v
+        WHERE v.card_id = catalog_card_details.id AND v.is_active
+          AND ($5::text = '' OR v.type = $5::text)
+    ) END DESC NULLS LAST,
     lower(name),
     id
-LIMIT $7::integer
-OFFSET $6::integer
+LIMIT $8::integer
+OFFSET $7::integer
 `
 
 type SearchCatalogCardsParams struct {
@@ -403,6 +374,7 @@ type SearchCatalogCardsParams struct {
 	Search     string
 	CardType   string
 	Rarity     string
+	Variant    string
 	Sort       string
 	PageOffset int32
 	PageLimit  int32
@@ -419,6 +391,7 @@ func (q *Queries) SearchCatalogCards(ctx context.Context, arg SearchCatalogCards
 		arg.Search,
 		arg.CardType,
 		arg.Rarity,
+		arg.Variant,
 		arg.Sort,
 		arg.PageOffset,
 		arg.PageLimit,
@@ -521,6 +494,101 @@ func (q *Queries) StartCatalogSync(ctx context.Context, locale string) error {
 	return err
 }
 
+const syncCatalogVariants = `-- name: SyncCatalogVariants :exec
+
+WITH incoming AS (
+    SELECT
+        j->>'key' AS key,
+        j->>'upstream_id' AS upstream_id,
+        j->>'type' AS type,
+        j->>'subtype' AS subtype,
+        j->>'size' AS size,
+        j->>'foil' AS foil,
+        ARRAY(
+            SELECT jsonb_array_elements_text(
+                CASE
+                    WHEN jsonb_typeof(j->'stamps') = 'array'
+                    THEN j->'stamps'
+                    ELSE '[]'::jsonb
+                END
+            )
+        ) AS stamps,
+        NULLIF(j->>'product_id', '')::bigint AS product_id,
+        j->>'price_key' AS price_key,
+        j->>'source' AS price_source,
+        j->>'resolution' AS resolution,
+        NULLIF(j->>'trend', '')::numeric AS trend,
+        NULLIF(j->>'avg30', '')::numeric AS avg30,
+        NULLIF(j->>'updated', '')::timestamptz AS updated
+    FROM (
+        SELECT jsonb_array_elements($1::jsonb) AS j
+    ) AS payload
+), retired AS (
+    UPDATE catalog_card_variants
+    SET is_active = FALSE
+    WHERE card_id = $2::uuid
+      AND EXISTS (SELECT 1 FROM incoming)
+      AND NOT EXISTS (SELECT 1 FROM incoming WHERE key = source_key)
+), variants AS (
+    INSERT INTO catalog_card_variants (
+        card_id, source_key, tcgdex_variant_id, type, subtype,
+        size, foil, stamps, cardmarket_product_id
+    )
+    SELECT
+        $2::uuid, key, NULLIF(upstream_id, ''), type,
+        NULLIF(subtype, ''), NULLIF(size, ''), NULLIF(foil, ''),
+        COALESCE(stamps, '{}'), product_id
+    FROM incoming
+    WHERE TRUE
+    ON CONFLICT (card_id, source_key) DO UPDATE
+    SET
+        tcgdex_variant_id = EXCLUDED.tcgdex_variant_id,
+        type = EXCLUDED.type,
+        subtype = EXCLUDED.subtype,
+        size = EXCLUDED.size,
+        foil = EXCLUDED.foil,
+        stamps = EXCLUDED.stamps,
+        cardmarket_product_id = EXCLUDED.cardmarket_product_id,
+        is_active = TRUE,
+        fetched_at = NOW()
+    RETURNING id, source_key
+)
+INSERT INTO catalog_card_prices (
+    variant_id, cardmarket_product_id, source_price_key,
+    price_source, resolution, trend, avg30, source_updated_at
+)
+SELECT
+    variants.id, incoming.product_id, NULLIF(incoming.price_key, ''),
+    NULLIF(incoming.price_source, ''), incoming.resolution,
+    incoming.trend, incoming.avg30, incoming.updated
+FROM variants
+JOIN incoming ON incoming.key = variants.source_key
+ON CONFLICT (variant_id, observed_on) DO UPDATE
+SET
+    cardmarket_product_id = EXCLUDED.cardmarket_product_id,
+    source_price_key = EXCLUDED.source_price_key,
+    price_source = EXCLUDED.price_source,
+    resolution = EXCLUDED.resolution,
+    trend = EXCLUDED.trend,
+    avg30 = EXCLUDED.avg30,
+    source_updated_at = EXCLUDED.source_updated_at,
+    fetched_at = EXCLUDED.fetched_at
+`
+
+type SyncCatalogVariantsParams struct {
+	Payload []byte
+	CardID  uuid.UUID
+}
+
+// ============================================================
+// Price History
+// ============================================================
+// The normalized payload contains one observation per printing.
+func (q *Queries) SyncCatalogVariants(ctx context.Context, arg SyncCatalogVariantsParams) error {
+	_, err := q.db.Exec(ctx, syncCatalogVariants, arg.Payload, arg.CardID)
+	return err
+}
+
 const tryCatalogLock = `-- name: TryCatalogLock :one
 
 SELECT pg_try_advisory_lock(68390421)::boolean AS locked
@@ -536,6 +604,25 @@ func (q *Queries) TryCatalogLock(ctx context.Context) (bool, error) {
 	var locked bool
 	err := row.Scan(&locked)
 	return locked, err
+}
+
+const updateCatalogMarketplace = `-- name: UpdateCatalogMarketplace :exec
+UPDATE catalog_cards
+SET cardmarket_reference = $1::jsonb,
+    cardmarket_product_ids = $2::bigint[]
+WHERE id = $3::uuid
+`
+
+type UpdateCatalogMarketplaceParams struct {
+	Reference  []byte
+	ProductIds []int64
+	CardID     uuid.UUID
+}
+
+// Replace the parent reference and all declared IDs together with the card import.
+func (q *Queries) UpdateCatalogMarketplace(ctx context.Context, arg UpdateCatalogMarketplaceParams) error {
+	_, err := q.db.Exec(ctx, updateCatalogMarketplace, arg.Reference, arg.ProductIds, arg.CardID)
+	return err
 }
 
 const upsertCatalogCard = `-- name: UpsertCatalogCard :one
@@ -554,7 +641,6 @@ INSERT INTO catalog_cards (
     abilities,
     attacks,
     effect,
-    variants,
     source_updated_at
 )
 SELECT
@@ -612,15 +698,6 @@ SELECT
         )
     END,
     j->>'effect',
-    jsonb_strip_nulls(
-        jsonb_build_object(
-            'normal', j#>'{variants,normal}',
-            'reverse', j#>'{variants,reverse}',
-            'holo', j#>'{variants,holo}',
-            'firstEdition', j#>'{variants,firstEdition}',
-            'wPromo', j#>'{variants,wPromo}'
-        )
-    ),
     NULLIF(j->>'updated', '')::timestamptz
 FROM (
     SELECT $2::jsonb AS j
@@ -658,7 +735,6 @@ SET
     abilities = excluded.abilities,
     attacks = excluded.attacks,
     effect = excluded.effect,
-    variants = excluded.variants,
     source_updated_at = excluded.source_updated_at,
     is_active = TRUE,
     fetched_at = NOW(),
@@ -672,7 +748,7 @@ type UpsertCatalogCardParams struct {
 }
 
 // Imports the selected card fields and returns the stable internal UUID.
-// Whitelists nested attack, ability and variant fields rather than storing
+// Whitelists nested attack and ability fields rather than storing
 // the complete upstream payload.
 //
 // A changed image URL invalidates the stored image references. A temporarily
