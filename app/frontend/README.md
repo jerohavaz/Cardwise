@@ -48,6 +48,14 @@ To verify the connection, run the integration test (needs the running backend):
 - Android: `./gradlew :shared:testAndroidHostTest --tests "cardwise.api.ApiIntegrationTest"`
 - iOS: `./gradlew :shared:iosSimulatorArm64Test --tests "cardwise.api.ApiIntegrationTest"`
 
+### API client
+
+The API models and calls (package `cardwise.api.generated`) are generated from the backend's OpenAPI spec
+[`app/openapi/openapi.json`](../openapi/openapi.json) on every Gradle build (task `:shared:openApiGenerate`,
+output in `shared/build/generated/openapi`). Don't edit the generated code; [`Api.kt`](./shared/src/commonMain/kotlin/cardwise/api/Api.kt) wraps it for the app.
+
+When the backend API changes, run `make openapi` in `app/backend` and commit the updated spec.
+
 ---
 
 Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…

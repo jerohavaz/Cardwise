@@ -1,18 +1,14 @@
 package cardwise.api
 
+import cardwise.api.generated.apis.SessionsApi
+import cardwise.api.generated.models.RefreshInputBody
 import cardwise.auth.TokenStore
 import io.ktor.client.HttpClient
-import io.ktor.client.call.body
 import io.ktor.client.plugins.ClientRequestException
 import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
-import io.ktor.client.plugins.defaultRequest
-import io.ktor.client.request.post
-import io.ktor.client.request.setBody
-import io.ktor.http.ContentType
-import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
@@ -23,16 +19,14 @@ import kotlinx.serialization.json.Json
  * @param store where the tokens are loaded from and saved to
  */
 internal fun createClient(baseUrl: String, store: TokenStore): HttpClient = HttpClient {
+    // Own client without Auth, so a 401 on refresh does not start another refresh.
+    val sessions = SessionsApi(baseUrl, httpClientConfig = { it.expectSuccess = true })
+
     // Throw an exception for every response that is not 2xx.
     expectSuccess = true
 
     install(ContentNegotiation) {
         json(Json { ignoreUnknownKeys = true })
-    }
-
-    defaultRequest {
-        url(baseUrl)
-        contentType(ContentType.Application.Json)
     }
 
     install(Auth) {
@@ -48,10 +42,8 @@ internal fun createClient(baseUrl: String, store: TokenStore): HttpClient = Http
             refreshTokens {
                 val refreshToken = oldTokens?.refreshToken ?: return@refreshTokens null
                 try {
-                    val tokens: Tokens = client.post("v1/auth/refresh") {
-                        markAsRefreshTokenRequest()
-                        setBody(RefreshRequest(refreshToken))
-                    }.body()
+                    val response = sessions.refreshToken(RefreshInputBody(refreshToken)).body()
+                    val tokens = Tokens(response.accessToken, response.refreshToken)
                     store.save(tokens)
                     BearerTokens(tokens.accessToken, tokens.refreshToken)
                 } catch (e: ClientRequestException) {

@@ -17,7 +17,7 @@ func main() {
 }
 
 const usage = "usage: cardwise <serve|migrate|init|bootstrap|catalog-sync|" +
-	"catalog-export|catalog-import>"
+	"catalog-export|catalog-import|openapi>"
 
 func run(args []string) error {
 	if len(args) != 1 {
@@ -39,6 +39,8 @@ func run(args []string) error {
 		return runCatalog(ctx, true)
 	case "init":
 		return runInit(ctx)
+	case "openapi":
+		return runOpenAPI()
 	default:
 		return fmt.Errorf(
 			"unknown command %q; %s", args[0], usage,

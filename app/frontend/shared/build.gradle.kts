@@ -6,7 +6,34 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.openapiGenerator)
 }
+
+// API models and calls are generated from the backend's OpenAPI spec (`make openapi` in app/backend).
+val openApiOutput = layout.buildDirectory.dir("generated/openapi")
+
+openApiGenerate {
+    generatorName.set("kotlin")
+    library.set("multiplatform")
+    inputSpec.set(rootProject.file("../openapi/openapi.json"))
+    outputDir.set(openApiOutput)
+    packageName.set("cardwise.api.generated")
+    cleanupOutput.set(true)
+    configOptions.put("dateLibrary", "string")
+    // Avoids an enum entry called `name`.
+    configOptions.put("enumPropertyNaming", "UPPERCASE")
+    // The generated ErrorDetail uses `Any`, which kotlinx.serialization cannot handle.
+    // The app does not read error bodies, so map them to a plain JsonObject.
+    schemaMappings.set(
+        mapOf(
+            "ErrorModel" to "kotlinx.serialization.json.JsonObject",
+            "ErrorDetail" to "kotlinx.serialization.json.JsonObject",
+        )
+    )
+}
+
+val generatedApiSources = files(openApiOutput.map { it.dir("src/commonMain/kotlin") })
+    .builtBy(tasks.openApiGenerate)
 
 // The backend address is baked in at build time, e.g. `CARDWISE_API_URL=https://example.org/ ./gradlew ...`.
 val apiBaseUrl = providers.environmentVariable("CARDWISE_API_URL").orElse("http://localhost:8080/")
@@ -58,6 +85,7 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir(generateBuildConfig)
+            kotlin.srcDir(generatedApiSources)
         }
         androidMain.dependencies {
             implementation(libs.compose.uiToolingPreview)
