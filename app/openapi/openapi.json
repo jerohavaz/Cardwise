@@ -13,6 +13,34 @@
         },
         "type": "object"
       },
+      "AddInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/AddInputBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "quantity": {
+            "default": 1,
+            "format": "int32",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "variantId": {
+            "description": "Catalog printing UUID",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variantId"
+        ],
+        "type": "object"
+      },
       "Attack": {
         "additionalProperties": false,
         "properties": {
@@ -91,9 +119,6 @@
           "updated": {
             "format": "date-time",
             "type": "string"
-          },
-          "variants": {
-            "$ref": "#/components/schemas/Variants"
           }
         },
         "required": [
@@ -101,8 +126,7 @@
           "localId",
           "name",
           "category",
-          "set",
-          "variants"
+          "set"
         ],
         "type": "object"
       },
@@ -140,18 +164,31 @@
             "nullable": true,
             "type": "string"
           },
+          "isActive": {
+            "type": "boolean"
+          },
           "locale": {
             "type": "string"
           },
-          "pricing": {
-            "$ref": "#/components/schemas/CardPricing"
+          "referencePricing": {
+            "$ref": "#/components/schemas/CardmarketReference",
+            "description": "Card-level market reference, not a variant valuation; null if missing or conflicting"
+          },
+          "variants": {
+            "items": {
+              "$ref": "#/components/schemas/Variant"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
         "required": [
           "id",
+          "isActive",
           "locale",
           "data",
-          "pricing",
+          "variants",
+          "referencePricing",
           "imageLow",
           "imageHigh"
         ],
@@ -167,9 +204,38 @@
             "nullable": true,
             "type": "number"
           },
-          "isHolo": {
-            "description": "Whether the values are the holo fallback",
-            "type": "boolean"
+          "currency": {
+            "type": "string"
+          },
+          "fetchedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolution": {
+            "description": "Reliability of the price-to-variant mapping. mapped: price attributable to the variant; shared: price shared across multiple variants; unavailable: no reliable price.",
+            "enum": [
+              "mapped",
+              "shared",
+              "unavailable"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "description": "Upstream variant price or conservative card-level fallback; null if unavailable",
+            "enum": [
+              "variant",
+              "card"
+            ],
+            "nullable": true,
+            "type": "string"
+          },
+          "sourcePriceKey": {
+            "enum": [
+              "standard",
+              "foil"
+            ],
+            "nullable": true,
+            "type": "string"
           },
           "trend": {
             "description": "Trend price in EUR; null if unavailable",
@@ -188,8 +254,67 @@
         "required": [
           "trend",
           "avg30",
-          "isHolo",
+          "resolution",
+          "sourcePriceKey",
+          "source",
+          "currency",
+          "fetchedAt",
           "updated"
+        ],
+        "type": "object"
+      },
+      "CardmarketReference": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "enum": [
+              "EUR"
+            ],
+            "type": "string"
+          },
+          "foilAvg30": {
+            "format": "double",
+            "minimum": 0,
+            "nullable": true,
+            "type": "number"
+          },
+          "foilTrend": {
+            "format": "double",
+            "minimum": 0,
+            "nullable": true,
+            "type": "number"
+          },
+          "productId": {
+            "description": "Cardmarket product associated with the card-level reference",
+            "format": "int64",
+            "type": "integer"
+          },
+          "standardAvg30": {
+            "format": "double",
+            "minimum": 0,
+            "nullable": true,
+            "type": "number"
+          },
+          "standardTrend": {
+            "format": "double",
+            "minimum": 0,
+            "nullable": true,
+            "type": "number"
+          },
+          "updated": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "productId",
+          "standardTrend",
+          "standardAvg30",
+          "foilTrend",
+          "foilAvg30",
+          "updated",
+          "currency"
         ],
         "type": "object"
       },
@@ -296,6 +421,29 @@
         },
         "required": [
           "email"
+        ],
+        "type": "object"
+      },
+      "ChangeInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/ChangeInputBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "quantity": {
+            "description": "New absolute quantity; use DELETE to remove",
+            "format": "int32",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quantity"
         ],
         "type": "object"
       },
@@ -443,6 +591,53 @@
         ],
         "type": "object"
       },
+      "EntryBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/EntryBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "addedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "card": {
+            "$ref": "#/components/schemas/CardResponse",
+            "description": "Catalog card, including the latest available price"
+          },
+          "id": {
+            "description": "Collection entry UUID",
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/Variant"
+          }
+        },
+        "required": [
+          "id",
+          "variant",
+          "quantity",
+          "addedAt",
+          "updatedAt",
+          "card"
+        ],
+        "type": "object"
+      },
       "ErrorDetail": {
         "additionalProperties": false,
         "properties": {
@@ -558,11 +753,19 @@
             },
             "nullable": true,
             "type": "array"
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
           }
         },
         "required": [
           "types",
-          "rarities"
+          "rarities",
+          "variants"
         ],
         "type": "object"
       },
@@ -624,9 +827,13 @@
             "format": "date-time",
             "nullable": true,
             "type": "string"
+          },
+          "variantId": {
+            "type": "string"
           }
         },
         "required": [
+          "variantId",
           "provider",
           "currency",
           "fetchedAt",
@@ -679,25 +886,56 @@
         ],
         "type": "object"
       },
-      "Variants": {
+      "Variant": {
         "additionalProperties": false,
         "properties": {
-          "firstEdition": {
+          "foil": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "isActive": {
             "type": "boolean"
           },
-          "holo": {
-            "type": "boolean"
+          "pricing": {
+            "$ref": "#/components/schemas/CardPricing"
           },
-          "normal": {
-            "type": "boolean"
+          "size": {
+            "nullable": true,
+            "type": "string"
           },
-          "reverse": {
-            "type": "boolean"
+          "stamps": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
           },
-          "wPromo": {
-            "type": "boolean"
+          "subtype": {
+            "nullable": true,
+            "type": "string"
+          },
+          "tcgdexId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
           }
         },
+        "required": [
+          "id",
+          "tcgdexId",
+          "type",
+          "subtype",
+          "size",
+          "foil",
+          "stamps",
+          "isActive",
+          "pricing"
+        ],
         "type": "object"
       },
       "VerifyInputBody": {
@@ -1452,6 +1690,15 @@
           {
             "explode": false,
             "in": "query",
+            "name": "variant",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
             "name": "rarity",
             "schema": {
               "maxLength": 120,
@@ -1586,6 +1833,15 @@
           {
             "explode": false,
             "in": "query",
+            "name": "variantId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
             "name": "provider",
             "schema": {
               "default": "cardmarket",
@@ -1699,9 +1955,449 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Get card type and rarity filter options",
+        "summary": "Get card type, rarity and variant filter options",
         "tags": [
           "Catalog"
+        ]
+      }
+    },
+    "/v1/collection": {
+      "get": {
+        "operationId": "list-collection",
+        "parameters": [
+          {
+            "description": "Card name, set name or card number",
+            "explode": false,
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "description": "Card name, set name or card number",
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 30,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "variant",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "rarity",
+            "schema": {
+              "maxLength": 120,
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "default": "name",
+              "enum": [
+                "name",
+                "newest",
+                "price_asc",
+                "price_desc"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EntryBody"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List the cards in the user's collection",
+        "tags": [
+          "Collection"
+        ]
+      },
+      "post": {
+        "description": "Creates an entry (201). If the user already owns the card in this variant, the existing entry's quantity is increased instead (200).",
+        "operationId": "add-collection-card",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryBody"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Add a card to the user's collection",
+        "tags": [
+          "Collection"
+        ]
+      }
+    },
+    "/v1/collection/filters": {
+      "get": {
+        "operationId": "get-collection-filters",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Filters"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get filters for the user's owned printings",
+        "tags": [
+          "Collection"
+        ]
+      }
+    },
+    "/v1/collection/{id}": {
+      "delete": {
+        "operationId": "delete-collection-entry",
+        "parameters": [
+          {
+            "description": "Collection entry UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Collection entry UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Remove an entry from the user's collection",
+        "tags": [
+          "Collection"
+        ]
+      },
+      "patch": {
+        "description": "Quantity must be between 1 and 9999. An entry is never removed here; use DELETE after the user confirmed.",
+        "operationId": "change-collection-quantity",
+        "parameters": [
+          {
+            "description": "Collection entry UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Collection entry UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntryBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Set the absolute quantity of a collection entry",
+        "tags": [
+          "Collection"
         ]
       }
     },
