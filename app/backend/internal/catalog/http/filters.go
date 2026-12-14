@@ -22,7 +22,7 @@ func registerFilters(h huma.API, svc *service.Service, logger *zap.Logger) {
 		OperationID: "get-catalog-filters",
 		Method:      http.MethodGet,
 		Path:        "/v1/catalog/filters",
-		Summary:     "Get card type and rarity filter options",
+		Summary:     "Get card type, rarity and variant filter options",
 		Tags:        []string{"Catalog"},
 	}), func(ctx context.Context, in *filtersInput) (*filtersOutput, error) {
 		ctx, cancel := context.WithTimeout(ctx, operationTimeout)

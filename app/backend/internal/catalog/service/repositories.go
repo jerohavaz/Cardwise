@@ -16,7 +16,14 @@ type Repository interface {
 	SearchCards(context.Context, SearchParams) ([]Card, error)
 	GetFilters(context.Context, string) (Filters, error)
 	GetSetLogo(context.Context, uuid.UUID) (string, error)
-	PriceHistory(context.Context, uuid.UUID, string, int32, int32) ([]PriceSnapshot, error)
+	PriceHistory(
+		context.Context,
+		uuid.UUID,
+		*uuid.UUID,
+		string,
+		int32,
+		int32,
+	) ([]PriceSnapshot, error)
 	UpsertSeries(context.Context, string, json.RawMessage) error
 	UpsertSet(context.Context, string, json.RawMessage) error
 	UpsertCard(context.Context, string, json.RawMessage) error

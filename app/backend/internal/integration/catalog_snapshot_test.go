@@ -50,7 +50,7 @@ func TestCatalogSnapshotRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := s.UpsertCard(ctx, "de", json.RawMessage(
-		`{"id":"base1-1","localId":"1","name":"Card","category":"Pokemon","set":{"id":"base1"},"image":"https://assets.tcgdex.net/de/base/base1/1","pricing":{"cardmarket":{"trend":2.5,"updated":"2026-12-01T00:00:00Z","unit":"EUR"}}}`,
+		`{"id":"base1-1","localId":"1","name":"Card","category":"Pokemon","variants_detailed":[{"variantId":"generated","type":"normal"}],"set":{"id":"base1"},"image":"https://assets.tcgdex.net/de/base/base1/1","pricing":{"cardmarket":{"idProduct":101,"trend":2.5,"updated":"2026-12-01T00:00:00Z","unit":"EUR"}}}`,
 	)); err != nil {
 		t.Fatal(err)
 	}
@@ -110,8 +110,13 @@ func TestCatalogSnapshotRoundTrip(t *testing.T) {
 		t.Fatalf("restored catalog not initialized: %v %v", complete, err)
 	}
 	got, err := store.NewStore(target).GetCard(ctx, cards[0].ID)
-	if err != nil || got.ImageLow == nil || got.Prices.Cardmarket == nil ||
-		got.Prices.Cardmarket.Trend == nil || *got.Prices.Cardmarket.Trend != 2.5 {
+	if err != nil || got.ImageLow == nil || len(got.Variants) != 1 ||
+		got.Variants[0].Pricing == nil ||
+		got.Variants[0].Pricing.Cardmarket == nil ||
+		got.ReferencePricing == nil || got.ReferencePricing.ProductID != 101 ||
+		got.Variants[0].Pricing.Cardmarket.Source == nil || *got.Variants[0].Pricing.Cardmarket.Source != "card" ||
+		got.Variants[0].Pricing.Cardmarket.Trend == nil ||
+		*got.Variants[0].Pricing.Cardmarket.Trend != 2.5 {
 		t.Fatalf("restored card=%+v err=%v", got, err)
 	}
 	if !bytes.Equal(assets[*got.ImageLow], targetAssets[*got.ImageLow]) || len(targetAssets) != 2 {

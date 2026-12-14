@@ -54,9 +54,31 @@ func (s *Store) UpsertCard(ctx context.Context, locale string, payload json.RawM
 		if err != nil {
 			return err
 		}
-		return q.InsertCatalogPriceSnapshots(
+		productIDs, reference, err := marketplaceReference(payload)
+		if err != nil {
+			return err
+		}
+		if err := q.UpdateCatalogMarketplace(ctx, db.UpdateCatalogMarketplaceParams{
+			CardID: id, ProductIds: productIDs, Reference: reference,
+		}); err != nil {
+			return err
+		}
+
+		variants, err := normalizeVariants(payload)
+		if err != nil {
+			return err
+		}
+		if len(variants) == 0 {
+			// Incomplete upstream metadata must not retire existing printings.
+			return nil
+		}
+		normalized, err := json.Marshal(variants)
+		if err != nil {
+			return err
+		}
+		return q.SyncCatalogVariants(
 			ctx,
-			db.InsertCatalogPriceSnapshotsParams{CardID: id, Payload: payload},
+			db.SyncCatalogVariantsParams{CardID: id, Payload: normalized},
 		)
 	})
 }

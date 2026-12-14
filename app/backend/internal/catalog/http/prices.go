@@ -13,10 +13,11 @@ import (
 )
 
 type priceHistoryInput struct {
-	ID       string `path:"id" format:"uuid"`
-	Provider string `query:"provider" default:"cardmarket" enum:"cardmarket"`
-	Limit    int32  `query:"limit" default:"100" minimum:"1" maximum:"365"`
-	Offset   int32  `query:"offset" default:"0" minimum:"0" maximum:"2147483647"`
+	ID        string `path:"id" format:"uuid"`
+	VariantID string `query:"variantId" format:"uuid"`
+	Provider  string `query:"provider" default:"cardmarket" enum:"cardmarket"`
+	Limit     int32  `query:"limit" default:"100" minimum:"1" maximum:"365"`
+	Offset    int32  `query:"offset" default:"0" minimum:"0" maximum:"2147483647"`
 }
 type priceHistoryOutput struct{ Body []service.PriceSnapshot }
 
@@ -34,7 +35,15 @@ func registerPrices(h huma.API, svc *service.Service, logger *zap.Logger) {
 		}
 		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
 		defer cancel()
-		prices, err := svc.PriceHistory(ctx, id, in.Provider, in.Limit, in.Offset)
+		var variantID *uuid.UUID
+		if in.VariantID != "" {
+			parsed, err := uuid.Parse(in.VariantID)
+			if err != nil {
+				return nil, huma.Error400BadRequest("invalid variant UUID")
+			}
+			variantID = &parsed
+		}
+		prices, err := svc.PriceHistory(ctx, id, variantID, in.Provider, in.Limit, in.Offset)
 		if err != nil {
 			return nil, publicError(err, logger)
 		}
