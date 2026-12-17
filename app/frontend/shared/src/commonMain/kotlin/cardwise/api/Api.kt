@@ -1,11 +1,15 @@
 package cardwise.api
 
 import cardwise.api.generated.apis.AuthenticationApi
+import cardwise.api.generated.apis.CollectionApi
 import cardwise.api.generated.apis.SessionsApi
 import cardwise.api.generated.apis.UsersApi
 import cardwise.api.generated.models.ChallengeBody
 import cardwise.api.generated.models.ChallengeInputBody
+import cardwise.api.generated.models.ChangeInputBody
 import cardwise.api.generated.models.ClaimUsernameInputBody
+import cardwise.api.generated.models.EntryBody
+import cardwise.api.generated.models.Filters
 import cardwise.api.generated.models.GetMeOutputBody
 import cardwise.api.generated.models.RefreshInputBody
 import cardwise.api.generated.models.VerifyInputBody
@@ -27,6 +31,7 @@ class Api(baseUrl: String, private val store: TokenStore) {
     private val auth = AuthenticationApi(baseUrl, client)
     private val users = UsersApi(baseUrl, client)
     private val sessions = SessionsApi(baseUrl, client)
+    private val collection = CollectionApi(baseUrl, client)
 
     /** Sends a 6-digit sign-in code to the email address. */
     suspend fun requestCode(email: String): ChallengeBody =
@@ -59,6 +64,23 @@ class Api(baseUrl: String, private val store: TokenStore) {
             store.clear()
             resetTokens()
         }
+    }
+
+    /** Returns the user's collection entries, at most 100 (the backend's page limit). */
+    suspend fun listCollection(query: String, type: String?, rarity: String?): List<EntryBody> =
+        collection.listCollection(q = query.ifBlank { null }, limit = 100, type = type, rarity = rarity).body()
+
+    /** Returns the types and rarities found in the user's collection. */
+    suspend fun collectionFilters(): Filters =
+        collection.getCollectionFilters().body()
+
+    /** Sets the quantity of a collection entry (1–9999) and returns the updated entry. */
+    suspend fun setQuantity(entryId: String, quantity: Int): EntryBody =
+        collection.changeCollectionQuantity(entryId, ChangeInputBody(quantity)).body()
+
+    /** Removes an entry from the collection. */
+    suspend fun removeEntry(entryId: String) {
+        collection.deleteCollectionEntry(entryId)
     }
 
     /** Makes the client load the tokens from the store again. */
