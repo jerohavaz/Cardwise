@@ -58,6 +58,31 @@
     <!-- Hauptbereiche (Platzhalter, bis die Bereiche gebaut sind) -->
     <string name="main_tab_placeholder">Dieser Bereich kommt bald.</string>
 
+    <!-- Sammlung -->
+    <string name="collection_eyebrow">Cardwise / Sammlung</string>
+    <string name="collection_subtitle">Alles, was dir gehört. An einem Ort.</string>
+    <string name="collection_my_cards">Meine Karten</string>
+    <string name="collection_count">%1$d verschiedene</string>
+    <string name="collection_search_placeholder">Deine Karten durchsuchen</string>
+    <string name="collection_filter_all">✦ Alle</string>
+    <string name="collection_filter_title">Filter</string>
+    <string name="collection_filter_rarity">Seltenheit</string>
+    <string name="collection_filter_apply">Filter übernehmen</string>
+    <string name="collection_filter_reset">Alle Filter zurücksetzen</string>
+    <string name="collection_empty_title">Noch keine passenden Karten</string>
+    <string name="collection_empty_message">Füge eine Karte hinzu oder ändere deine Filter.</string>
+    <string name="collection_error_title">Sammlung nicht geladen</string>
+    <string name="collection_error_message">Keine Verbindung zum Server. Prüfe deine Internetverbindung.</string>
+    <string name="collection_retry">Erneut versuchen</string>
+    <string name="collection_unsaved_quantity">Anzahl %1$d nicht gespeichert · Erneut versuchen</string>
+    <string name="collection_unsaved_removal">Entfernen nicht gespeichert · Erneut versuchen</string>
+    <string name="collection_remove_title">Karte entfernen?</string>
+    <string name="collection_remove_message">%1$s wird vollständig aus deiner Sammlung entfernt.</string>
+    <string name="collection_remove_confirm">Entfernen</string>
+    <string name="variant_normal">Normal</string>
+    <string name="variant_holo">Holo</string>
+    <string name="variant_reverse">Reverse Holo</string>
+
     <!-- Profil -->
     <string name="profile_signed_in_as">Angemeldet als @%1$s</string>
     <string name="action_logout">Abmelden</string>
