@@ -44,6 +44,7 @@ import cardwise.shared.generated.resources.collection_empty_title
 import cardwise.shared.generated.resources.collection_error_message
 import cardwise.shared.generated.resources.collection_error_title
 import cardwise.shared.generated.resources.collection_eyebrow
+import cardwise.shared.generated.resources.collection_filter_active_rarity
 import cardwise.shared.generated.resources.collection_filter_all
 import cardwise.shared.generated.resources.collection_filter_apply
 import cardwise.shared.generated.resources.collection_filter_rarity
@@ -108,6 +109,16 @@ fun CollectionScreen(viewModel: CollectionViewModel) {
                 onSelect = { viewModel.selectType(state.types.getOrNull(it - 1)) },
                 contentPadding = PaddingValues(0.dp),
             )
+        }
+        // The rarity is chosen in the filter sheet, so the active one is shown here and removed with a tap.
+        state.rarity?.let { rarity ->
+            item {
+                Chip(
+                    text = stringResource(Res.string.collection_filter_active_rarity, rarity),
+                    selected = true,
+                    onClick = { viewModel.selectRarity(null) },
+                )
+            }
         }
         when {
             state.loadFailed -> item {

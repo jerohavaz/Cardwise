@@ -67,6 +67,7 @@
     <string name="collection_filter_all">✦ Alle</string>
     <string name="collection_filter_title">Filter</string>
     <string name="collection_filter_rarity">Seltenheit</string>
+    <string name="collection_filter_active_rarity">%1$s ✕</string>
     <string name="collection_filter_apply">Filter übernehmen</string>
     <string name="collection_filter_reset">Alle Filter zurücksetzen</string>
     <string name="collection_empty_title">Noch keine passenden Karten</string>
