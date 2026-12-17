@@ -1,5 +1,6 @@
 package cardwise.auth
 
+import cardwise.api.Api
 import cardwise.api.Tokens
 import kotlinx.coroutines.test.runTest
 import kotlin.random.Random
@@ -16,7 +17,7 @@ import kotlin.test.assertTrue
 class ApiAuthServiceIntegrationTest {
 
     private val store = MemoryTokenStore()
-    private val service = ApiAuthService("http://localhost:8080/", store)
+    private val service = ApiAuthService(Api("http://localhost:8080/", store), store)
 
     // A new email per request avoids the backend's per-email rate limit.
     private fun email() = "test-${Random.nextInt(0, Int.MAX_VALUE)}@example.com"
@@ -64,7 +65,8 @@ class ApiAuthServiceIntegrationTest {
 
     @Test
     fun unreachableBackendIsNetworkError() = runTest {
-        val offline = ApiAuthService("http://localhost:9/", MemoryTokenStore())
+        val offlineStore = MemoryTokenStore()
+        val offline = ApiAuthService(Api("http://localhost:9/", offlineStore), offlineStore)
         assertEquals(AuthError.Network, errorOf { offline.requestCode(email()) })
     }
 }
