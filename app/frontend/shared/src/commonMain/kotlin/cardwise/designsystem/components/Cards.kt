@@ -167,7 +167,8 @@ fun CollectionItemRow(
             CardwiseBadge(price, modifier = Modifier.padding(top = 10.dp))
         }
         Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stepper(value = quantity, onValueChange = onQuantityChange)
+            // min = 0: "−" at 1 reports 0, which the screen turns into "remove?". The backend allows up to 9999.
+            Stepper(value = quantity, onValueChange = onQuantityChange, min = 0, max = 9999)
             Box(
                 Modifier
                     .height(32.dp)
