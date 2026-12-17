@@ -82,10 +82,14 @@ func (d *Damage) UnmarshalJSON(raw []byte) error {
 }
 
 type CardPricing struct {
+	// Makes the schema nullable: a variant's pricing is null if no reliable price exists.
+	_          struct{}         `json:"-" nullable:"true"`
 	Cardmarket *CardmarketPrice `json:"cardmarket,omitempty"`
 }
 
 type CardmarketReference struct {
+	// Makes the schema nullable: referencePricing is null if missing or conflicting.
+	_             struct{}   `json:"-" nullable:"true"`
 	ProductID     int64      `json:"productId" doc:"Cardmarket product associated with the card-level reference"`
 	StandardTrend *float64   `json:"standardTrend" minimum:"0"`
 	StandardAvg30 *float64   `json:"standardAvg30" minimum:"0"`
