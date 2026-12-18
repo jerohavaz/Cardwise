@@ -21,6 +21,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cardwise.api.Api
 import cardwise.collection.CollectionScreen
 import cardwise.collection.CollectionViewModel
+import cardwise.scan.ScanScreen
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.EmptyState
@@ -40,6 +41,8 @@ private val NavBarSpace = 110.dp
 @Composable
 fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Pokedex) }
+    // The scanner opens on top of the collection tab.
+    var scanning by rememberSaveable { mutableStateOf(false) }
     Box(
         Modifier
             .fillMaxSize()
@@ -53,7 +56,11 @@ fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
             when (tab) {
                 MainTab.Pokedex -> TabPlaceholder(tab)
                 // One view model per user, so a new sign-in never shows the previous user's cards.
-                MainTab.Collection -> CollectionScreen(viewModel(key = "collection-$username") { CollectionViewModel(api) })
+                MainTab.Collection -> if (scanning) {
+                    ScanScreen(onBack = { scanning = false })
+                } else {
+                    CollectionScreen(viewModel(key = "collection-$username") { CollectionViewModel(api) }, onScan = { scanning = true })
+                }
                 MainTab.Profile -> ProfileTab(username, onLogout)
             }
         }
