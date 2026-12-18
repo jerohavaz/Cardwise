@@ -56,6 +56,7 @@ import cardwise.shared.generated.resources.scan_card_meta
 import cardwise.shared.generated.resources.scan_denied_message
 import cardwise.shared.generated.resources.scan_denied_title
 import cardwise.shared.generated.resources.scan_hint
+import cardwise.shared.generated.resources.scan_manual
 import cardwise.shared.generated.resources.scan_no_match_message
 import cardwise.shared.generated.resources.scan_no_match_title
 import cardwise.shared.generated.resources.scan_partial
@@ -102,7 +103,7 @@ private sealed interface Recognition {
  * until the user takes a new one. Confirming a suggestion and adding it follows with #36.
  */
 @Composable
-fun ScanScreen(onBack: () -> Unit) {
+fun ScanScreen(onBack: () -> Unit, onManualAdd: () -> Unit) {
     var takePhoto by remember { mutableStateOf<(suspend () -> ImageBitmap)?>(null) }
     var capturing by remember { mutableStateOf(false) }
     var capturedViewfinder by remember { mutableStateOf(IntSize.Zero) }
@@ -219,7 +220,12 @@ fun ScanScreen(onBack: () -> Unit) {
                 }
             }
         }
-
+        CardwiseButton(
+            text = stringResource(Res.string.scan_manual),
+            onClick = onManualAdd,
+            variant = ButtonVariant.Neutral,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 

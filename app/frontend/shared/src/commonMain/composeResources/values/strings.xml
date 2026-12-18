@@ -97,6 +97,7 @@
     <string name="scan_captured">Foto aufgenommen</string>
     <string name="scan_capture">Scannen</string>
     <string name="scan_retry">Nochmal scannen</string>
+    <string name="scan_manual">Manuelle Suche</string>
     <string name="scan_denied_title">Kein Zugriff auf die Kamera</string>
     <string name="scan_denied_message">Erlaube den Zugriff in den Systemeinstellungen oder füge die Karte manuell hinzu.</string>
     <string name="scan_unavailable_title">Kamera nicht verfügbar</string>
