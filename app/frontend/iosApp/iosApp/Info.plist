@@ -4,5 +4,7 @@
 <dict>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Cardwise nutzt die Kamera, um deine Karten zu scannen.</string>
 </dict>
 </plist>
