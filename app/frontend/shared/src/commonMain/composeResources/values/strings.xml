@@ -3,9 +3,7 @@
 <resources>
     <!-- Navigation -->
     <string name="nav_pokedex">Pokédex</string>
-    <string name="nav_trading">Trading</string>
     <string name="nav_collection">Sammlung</string>
-    <string name="nav_friends">Freunde</string>
     <string name="nav_profile">Profil</string>
 
     <!-- Seltenheit -->
@@ -57,8 +55,10 @@
     <string name="auth_error_network">Keine Verbindung zum Server. Prüfe deine Internetverbindung.</string>
     <string name="auth_error_unknown">Etwas ist schiefgelaufen. Bitte versuch es noch einmal.</string>
 
-    <!-- Startseite (Platzhalter) -->
-    <string name="home_signed_in_as">Angemeldet als @%1$s</string>
-    <string name="home_placeholder">Hier kommt bald die Startseite hin.</string>
+    <!-- Hauptbereiche (Platzhalter, bis die Bereiche gebaut sind) -->
+    <string name="main_tab_placeholder">Dieser Bereich kommt bald.</string>
+
+    <!-- Profil -->
+    <string name="profile_signed_in_as">Angemeldet als @%1$s</string>
     <string name="action_logout">Abmelden</string>
 </resources>
