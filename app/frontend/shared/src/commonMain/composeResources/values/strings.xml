@@ -80,9 +80,26 @@
     <string name="collection_remove_title">Karte entfernen?</string>
     <string name="collection_remove_message">%1$s wird vollständig aus deiner Sammlung entfernt.</string>
     <string name="collection_remove_confirm">Entfernen</string>
+    <string name="collection_stat_total">Karten gesamt</string>
+    <string name="collection_stat_unique">Unikate</string>
+    <string name="collection_stat_value">Gesamtwert</string>
+    <string name="collection_scan">Karte scannen</string>
+    <string name="collection_manual">Manuell</string>
     <string name="variant_normal">Normal</string>
     <string name="variant_holo">Holo</string>
     <string name="variant_reverse">Reverse Holo</string>
+
+    <!-- Scanner -->
+    <string name="scan_title">Karte scannen</string>
+    <string name="scan_hint">Karte im Rahmen halten</string>
+    <string name="scan_captured">Foto aufgenommen</string>
+    <string name="scan_capture">Scannen</string>
+    <string name="scan_retry">Nochmal scannen</string>
+    <string name="scan_manual">Manuelle Suche</string>
+    <string name="scan_denied_title">Kein Zugriff auf die Kamera</string>
+    <string name="scan_denied_message">Erlaube den Zugriff in den Systemeinstellungen oder füge die Karte manuell hinzu.</string>
+    <string name="scan_unavailable_title">Kamera nicht verfügbar</string>
+    <string name="scan_unavailable_message">Dieses Gerät hat keine Kamera. Füge die Karte manuell hinzu.</string>
 
     <!-- Profil -->
     <string name="profile_signed_in_as">Angemeldet als @%1$s</string>
