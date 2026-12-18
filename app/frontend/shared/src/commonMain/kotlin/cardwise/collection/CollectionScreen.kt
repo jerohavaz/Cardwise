@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -27,14 +28,17 @@ import cardwise.designsystem.components.BottomSheet
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardArtwork
 import cardwise.designsystem.components.CardwiseButton
+import cardwise.designsystem.components.CardwiseIconButton
 import cardwise.designsystem.components.Chip
 import cardwise.designsystem.components.ChipRow
 import cardwise.designsystem.components.CollectionItemRow
 import cardwise.designsystem.components.ConfirmSheet
 import cardwise.designsystem.components.EmptyState
+import cardwise.designsystem.components.IconButtonVariant
 import cardwise.designsystem.components.ScreenHeader
 import cardwise.designsystem.components.SearchField
 import cardwise.designsystem.components.SectionHeader
+import cardwise.designsystem.components.StatsRow
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.shared.generated.resources.Res
@@ -50,12 +54,17 @@ import cardwise.shared.generated.resources.collection_filter_apply
 import cardwise.shared.generated.resources.collection_filter_rarity
 import cardwise.shared.generated.resources.collection_filter_reset
 import cardwise.shared.generated.resources.collection_filter_title
+import cardwise.shared.generated.resources.collection_manual
 import cardwise.shared.generated.resources.collection_my_cards
 import cardwise.shared.generated.resources.collection_remove_confirm
 import cardwise.shared.generated.resources.collection_remove_message
 import cardwise.shared.generated.resources.collection_remove_title
 import cardwise.shared.generated.resources.collection_retry
+import cardwise.shared.generated.resources.collection_scan
 import cardwise.shared.generated.resources.collection_search_placeholder
+import cardwise.shared.generated.resources.collection_stat_total
+import cardwise.shared.generated.resources.collection_stat_unique
+import cardwise.shared.generated.resources.collection_stat_value
 import cardwise.shared.generated.resources.collection_subtitle
 import cardwise.shared.generated.resources.collection_unsaved_quantity
 import cardwise.shared.generated.resources.collection_unsaved_removal
@@ -69,7 +78,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The collection tab: the user's cards with search, filters, quantities and removal. */
 @Composable
-fun CollectionScreen(viewModel: CollectionViewModel) {
+fun CollectionScreen(viewModel: CollectionViewModel, onScan: () -> Unit) {
     val state = viewModel.state
     var showFilter by remember { mutableStateOf(false) }
 
@@ -86,7 +95,43 @@ fun CollectionScreen(viewModel: CollectionViewModel) {
                 eyebrow = stringResource(Res.string.collection_eyebrow),
                 title = stringResource(Res.string.nav_collection),
                 subtitle = stringResource(Res.string.collection_subtitle),
+                action = {
+                    CardwiseIconButton(
+                        icon = CardwiseIcon.Camera,
+                        onClick = onScan,
+                        contentDescription = stringResource(Res.string.collection_scan),
+                        variant = IconButtonVariant.Soft,
+                    )
+                },
             )
+        }
+        item {
+            // Shown as in the design; the numbers follow with #37.
+            StatsRow(
+                listOf(
+                    "–" to stringResource(Res.string.collection_stat_total),
+                    "–" to stringResource(Res.string.collection_stat_unique),
+                    "–" to stringResource(Res.string.collection_stat_value),
+                ),
+            )
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                CardwiseButton(
+                    text = stringResource(Res.string.collection_scan),
+                    onClick = onScan,
+                    icon = CardwiseIcon.Camera,
+                    modifier = Modifier.weight(2f),
+                )
+                // Manual add follows with #33.
+                CardwiseButton(
+                    text = stringResource(Res.string.collection_manual),
+                    onClick = {},
+                    variant = ButtonVariant.Soft,
+                    icon = CardwiseIcon.Plus,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
         item {
             SectionHeader(
