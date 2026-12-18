@@ -3,6 +3,7 @@ package integration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"testing"
 	"time"
@@ -10,6 +11,8 @@ import (
 	"cardwise/backend/internal/catalog/service"
 	"cardwise/backend/internal/catalog/store"
 	db "cardwise/backend/internal/database/generated"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func TestCatalogPersistence(t *testing.T) {
@@ -34,10 +37,10 @@ func TestCatalogPersistence(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := json.RawMessage(
-		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants":{"normal":true,"extra":true},"types":["Colorless"],"illustrator":"drop","attacks":[{"name":"Hit","damage":"10+","cost":["Colorless"]}],"image":"https://assets.tcgdex.net/de/swsh/swsh3/136","pricing":{"cardmarket":{"updated":"2026-01-01T00:00:00Z","unit":"EUR","trend":1.25,"avg30":1.1,"avg":1.2}}}`,
+		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants":{"normal":true,"extra":true},"variants_detailed":[{"variantId":"generated","type":"normal"}],"types":["Colorless"],"illustrator":"drop","attacks":[{"name":"Hit","damage":"10+","cost":["Colorless"]}],"image":"https://assets.tcgdex.net/de/swsh/swsh3/136","pricing":{"cardmarket":{"updated":"2026-01-01T00:00:00Z","unit":"EUR","idProduct":101,"trend":1.25,"avg30":1.1,"avg":1.2}}}`,
 	)
 	second := json.RawMessage(
-		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants":{"normal":true,"extra":true},"types":["Colorless"],"illustrator":"drop","attacks":[{"name":"Hit","damage":"10+","cost":["Colorless"]}],"image":"https://assets.tcgdex.net/de/swsh/swsh3/136","pricing":{"cardmarket":{"updated":"2026-01-02T00:00:00Z","unit":"EUR","trend":1.75,"avg30":1.4}}}`,
+		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants":{"normal":true,"extra":true},"variants_detailed":[{"variantId":"generated","type":"normal"}],"types":["Colorless"],"illustrator":"drop","attacks":[{"name":"Hit","damage":"10+","cost":["Colorless"]}],"image":"https://assets.tcgdex.net/de/swsh/swsh3/136","pricing":{"cardmarket":{"updated":"2026-01-02T00:00:00Z","unit":"EUR","idProduct":101,"trend":1.75,"avg30":1.4}}}`,
 	)
 	for _, p := range []json.RawMessage{first, first, second} {
 		if err := s.UpsertCard(ctx, "de", p); err != nil {
@@ -62,7 +65,7 @@ func TestCatalogPersistence(t *testing.T) {
 	prices, err := q.GetCatalogCardPriceHistory(ctx, db.GetCatalogCardPriceHistoryParams{
 		CardID: id, Provider: "cardmarket", PageLimit: 10,
 	})
-	if err != nil || len(prices) != 2 {
+	if err != nil || len(prices) != 1 {
 		t.Fatalf("prices=%v err=%v", prices, err)
 	}
 	got, err := s.GetCard(ctx, id)
@@ -84,12 +87,8 @@ func TestCatalogPersistence(t *testing.T) {
 	if _, exists := projection.Data["illustrator"]; exists {
 		t.Fatal("unused illustrator persisted")
 	}
-	var variants map[string]json.RawMessage
-	if err := json.Unmarshal(projection.Data["variants"], &variants); err != nil {
-		t.Fatal(err)
-	}
-	if _, exists := variants["extra"]; exists {
-		t.Fatal("unused variant persisted")
+	if _, exists := projection.Data["variants"]; exists {
+		t.Fatal("upstream variant flags persisted")
 	}
 	var attacks []map[string]json.RawMessage
 	if err := json.Unmarshal(projection.Data["attacks"], &attacks); err != nil {
@@ -101,37 +100,62 @@ func TestCatalogPersistence(t *testing.T) {
 	if _, exists := attacks[0]["cost"]; exists || string(attacks[0]["damage"]) != `"10+"` {
 		t.Fatalf("unexpected attack: %v", attacks[0])
 	}
-	price := got.Prices.Cardmarket
+	if len(got.Variants) != 1 || got.Variants[0].Pricing == nil {
+		t.Fatalf("missing price: %+v", got.Variants)
+	}
+	price := got.Variants[0].Pricing.Cardmarket
 	if price == nil || price.Trend == nil || *price.Trend != 1.75 || price.Avg30 == nil ||
 		*price.Avg30 != 1.4 ||
-		price.IsHolo {
+		price.Resolution != "mapped" {
 		t.Fatalf("unexpected latest pricing: %v", price)
 	}
 	filters, err := s.GetFilters(ctx, "de")
-	if err != nil || len(filters.Types) != 1 || filters.Types[0] != "Colorless" {
+	if err != nil || len(filters.Types) != 1 || filters.Types[0] != "Colorless" ||
+		len(filters.Variants) != 1 ||
+		filters.Variants[0] != "normal" {
 		t.Fatalf("filters=%v err=%v", filters, err)
 	}
-	holo := json.RawMessage(
-		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"types":["Colorless"],"pricing":{"cardmarket":{"trend":null,"avg30":99,"trend-holo":3,"avg30-holo":2.5,"updated":"2026-01-03T00:00:00Z"},"tcgplayer":{"trend":100}}}`,
+	// Verify two priced variants plus missing-price tracking.
+	multiple := json.RawMessage(
+		`{"id":"swsh3-136","localId":"136","name":"Furret","category":"Pokemon","set":{"id":"swsh3"},"variants_detailed":[{"type":"Normal","variantId":"normal-1","thirdParty":{"cardmarket":1},"pricing":{"cardmarket":{"idProduct":1,"trend":1.25,"avg30":1.1}}},{"type":"Reverse","variantId":"reverse-1","thirdParty":{"cardmarket":1},"pricing":{"cardmarket":{"idProduct":1,"trend-holo":3,"avg30-holo":2.5}}},{"type":"Holo","variantId":"holo-1","thirdParty":{"cardmarket":2}}]}`,
 	)
-	if err := s.UpsertCard(ctx, "de", holo); err != nil {
+	if err := s.UpsertCard(ctx, "de", multiple); err != nil {
 		t.Fatal(err)
 	}
 	got, err = s.GetCard(ctx, id)
-	if err != nil {
-		t.Fatal(err)
+	if err != nil || len(got.Variants) != 3 {
+		t.Fatalf("variants=%v err=%v", got.Variants, err)
 	}
-	price = got.Prices.Cardmarket
-	if price == nil || price.Trend == nil || *price.Trend != 3 || price.Avg30 == nil ||
-		*price.Avg30 != 2.5 ||
-		!price.IsHolo {
-		t.Fatalf("unexpected holo pricing: %v", got.Prices)
+	for _, v := range got.Variants {
+		switch v.Type {
+		case "reverse":
+			if v.Pricing == nil || v.Pricing.Cardmarket.Trend == nil ||
+				*v.Pricing.Cardmarket.Trend != 3 {
+				t.Fatalf("incorrect reverse price: %+v", v)
+			}
+		case "holo":
+			if v.Pricing != nil {
+				t.Fatalf("unexpected holo price: %+v", v)
+			}
+		}
 	}
-	prices, err = q.GetCatalogCardPriceHistory(ctx, db.GetCatalogCardPriceHistoryParams{
-		CardID: id, Provider: "cardmarket", PageLimit: 10,
+	filtered, err := s.SearchCards(ctx, service.SearchParams{
+		Locale: "de", Variant: "reverse", Sort: "price_desc", Limit: 10,
 	})
-	if err != nil || len(prices) != 3 {
-		t.Fatalf("prices=%v err=%v", prices, err)
+	if err != nil || len(filtered) != 1 || filtered[0].ID != id {
+		t.Fatalf("variant search = %v, %v", filtered, err)
+	}
+	filters, err = s.GetFilters(ctx, "de")
+	if err != nil || len(filters.Variants) != 3 {
+		t.Fatalf("variant filters = %v, %v", filters, err)
+	}
+	for _, v := range got.Variants {
+		if v.Type == "reverse" {
+			prices, err := s.PriceHistory(ctx, id, &v.ID, "cardmarket", 10, 0)
+			if err != nil || len(prices) != 1 || prices[0].VariantID != v.ID {
+				t.Fatalf("variant history = %v, %v", prices, err)
+			}
+		}
 	}
 	assets, err := s.PendingAssets(ctx, "de")
 	if err != nil || len(assets) != 3 {
@@ -222,7 +246,7 @@ func TestCatalogHTTP(t *testing.T) {
 		f.ctx,
 		"de",
 		json.RawMessage(
-			`{"id":"base1-58","localId":"58","name":"Pikachu","category":"Pokemon","set":{"id":"base1"},"variants":{"normal":true}}`,
+			`{"id":"base1-58","localId":"58","name":"Pikachu","category":"Pokemon","set":{"id":"base1"},"variants_detailed":[{"variantId":"generated","type":"normal"}]}`,
 		),
 	); err != nil {
 		t.Fatal(err)
@@ -296,4 +320,148 @@ func TestCatalogHTTP(t *testing.T) {
 	set := cards[0].Data.Set
 	f.http("GET", "/v1/catalog/sets/"+set.UUID+"/logo", nil, "", 404)
 	f.http("GET", path+"/image/low", nil, "", 404)
+}
+
+func TestCatalogMarketplaceConflicts(t *testing.T) {
+	pool := integrationPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	s := store.NewStore(pool)
+	for _, locale := range []string{"de", "en"} {
+		if err := s.UpsertSeries(
+			ctx,
+			locale,
+			json.RawMessage(`{"id":"xy","name":"XY"}`),
+		); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.UpsertSet(
+			ctx,
+			locale,
+			json.RawMessage(`{"id":"xyp","name":"Promos","serie":{"id":"xy"}}`),
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mew := json.RawMessage(`{"id":"xyp-XY192","localId":"XY192","name":"Mew","category":"Pokemon",
+		"set":{"id":"xyp"},"variants_detailed":[{"variantId":"generated","type":"normal"}],
+		"pricing":{"cardmarket":{"idProduct":554275,"trend":5550}}}`)
+	for _, locale := range []string{"de", "en"} {
+		if err := s.UpsertCard(ctx, locale, mew); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cards, err := s.SearchCards(ctx, service.SearchParams{Locale: "de", Limit: 10})
+	if err != nil || len(cards) != 1 || cards[0].ReferencePricing == nil ||
+		len(cards[0].Variants) != 1 || cards[0].Variants[0].Pricing == nil {
+		t.Fatalf("same logical card across locales must not conflict: %v %v", cards, err)
+	}
+	id := cards[0].ID
+	mewtwo := json.RawMessage(
+		`{"id":"xyp-XY101","localId":"XY101","name":"Mewtwo","category":"Pokemon",
+		"set":{"id":"xyp"},"variants_detailed":[{"variantId":"generated","type":"normal"}],
+		"pricing":{"cardmarket":{"idProduct":554275,"trend":5550}}}`,
+	)
+	if err := s.UpsertCard(ctx, "de", mewtwo); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.GetCard(ctx, id)
+	if err != nil || got.ReferencePricing != nil || len(got.Variants) != 1 ||
+		got.Variants[0].Pricing != nil {
+		t.Fatalf("conflicting prices must be hidden: %+v %v", got, err)
+	}
+	history, err := s.PriceHistory(ctx, id, nil, "cardmarket", 10, 0)
+	if err != nil || len(history) != 1 || history[0].Pricing.Trend != nil ||
+		history[0].Pricing.Resolution != "unavailable" {
+		t.Fatalf("conflicting history must be hidden: %+v %v", history, err)
+	}
+}
+
+func TestGeneratedVariantKeysRemainStableOnRefresh(t *testing.T) {
+	pool := integrationPool(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	s := store.NewStore(pool)
+	if err := s.UpsertSeries(
+		ctx,
+		"de",
+		json.RawMessage(`{"id":"swsh","name":"Sword & Shield"}`),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.UpsertSet(
+		ctx,
+		"de",
+		json.RawMessage(`{"id":"swsh1","name":"Sword & Shield","serie":{"id":"swsh"}}`),
+	); err != nil {
+		t.Fatal(err)
+	}
+	payload := json.RawMessage(`{"id":"swsh1-2","localId":"2","name":"Roselia","category":"Pokemon",
+		"set":{"id":"swsh1"},"variants_detailed":[
+			{"variantId":"generated","type":"normal","size":"Standard"},
+			{"variantId":"generated","type":"reverse","size":"Standard"}
+		],"pricing":{"cardmarket":{"idProduct":436189,"trend":0.07,"trend-holo":0.24}}}`)
+	var before []string
+	for i := 0; i < 2; i++ {
+		if err := s.UpsertCard(ctx, "de", payload); err != nil {
+			t.Fatal(err)
+		}
+		cards, err := s.SearchCards(ctx, service.SearchParams{Locale: "de", Limit: 10})
+		if err != nil || len(cards) != 1 || len(cards[0].Variants) != 2 {
+			t.Fatalf("generated variants must stay separate: %v %v", cards, err)
+		}
+		for _, v := range cards[0].Variants {
+			if v.Pricing == nil || v.Pricing.Cardmarket == nil ||
+				v.Pricing.Cardmarket.Source == nil ||
+				*v.Pricing.Cardmarket.Source != "card" {
+				t.Fatalf("missing fallback price: %+v", v)
+			}
+		}
+		ids := []string{cards[0].Variants[0].ID.String(), cards[0].Variants[1].ID.String()}
+		if i == 0 {
+			before = ids
+		} else if before[0] != ids[0] || before[1] != ids[1] {
+			t.Fatalf("variant UUIDs changed: %v -> %v", before, ids)
+		}
+	}
+
+	// A temporary flag-only response must not retire the existing printings.
+	if err := s.UpsertCard(ctx, "de", json.RawMessage(`{
+		"id":"swsh1-2","localId":"2","name":"Roselia","category":"Pokemon",
+		"set":{"id":"swsh1"},"variants":{"normal":true}
+	}`)); err != nil {
+		t.Fatal(err)
+	}
+	cards, err := s.SearchCards(ctx, service.SearchParams{Locale: "de", Limit: 10})
+	if err != nil || len(cards) != 1 || len(cards[0].Variants) != 2 ||
+		cards[0].Variants[0].ID.String() != before[0] || cards[0].Variants[1].ID.String() != before[1] {
+		t.Fatalf("flag-only refresh changed existing printings: %v %v", cards, err)
+	}
+
+	// A new flag-only card remains searchable, but cannot create an owned printing.
+	if err := s.UpsertCard(ctx, "de", json.RawMessage(`{
+		"id":"swsh1-3","localId":"3","name":"Card without printings","category":"Pokemon",
+		"set":{"id":"swsh1"},"variants":{"normal":true}
+	}`)); err != nil {
+		t.Fatal(err)
+	}
+	newCards, err := s.SearchCards(
+		ctx,
+		service.SearchParams{Locale: "de", Query: "swsh1-3", Limit: 10},
+	)
+	if err != nil || len(newCards) != 1 || len(newCards[0].Variants) != 0 {
+		t.Fatalf("flags must not create variants: %v %v", newCards, err)
+	}
+
+	// The catalog schema rejects unsupported printing identities.
+	_, err = pool.Exec(
+		ctx,
+		"UPDATE catalog_card_variants SET source_key = 'legacy:normal' WHERE id = $1::uuid",
+		before[0],
+	)
+	var constraintErr *pgconn.PgError
+	if !errors.As(err, &constraintErr) || constraintErr.Code != "23514" {
+		t.Fatalf("expected source-key check constraint violation, got %v", err)
+	}
 }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
@@ -69,8 +70,14 @@ fun EmailScreen(
         onValueChange = onEmailChange,
         label = stringResource(Res.string.auth_email_label),
         placeholder = stringResource(Res.string.auth_email_placeholder),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+        // Autocorrect off, so the keyboard suggests email addresses instead of ordinary words.
+        keyboardOptions = KeyboardOptions(
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Email,
+            imeAction = ImeAction.Done,
+        ),
         isError = state.error == AuthError.InvalidEmail,
+        contentType = ContentType.EmailAddress,
         onDone = onSubmit,
     )
     ErrorText(state.error)

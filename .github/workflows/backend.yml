@@ -72,6 +72,11 @@ jobs:
           git diff --exit-code -- internal/database/generated
           test -z "$(git ls-files --others --exclude-standard -- internal/database/generated)"
 
+      - name: Verify OpenAPI spec
+        run: |
+          make openapi
+          git diff --exit-code -- ../openapi
+
       - name: Verify dependencies
         run: go mod verify
 

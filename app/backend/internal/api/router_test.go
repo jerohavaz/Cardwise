@@ -11,7 +11,7 @@ import (
 
 func TestDocsToggle(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
-		router := Router(nil, nil, nil, zap.NewNop(), nil, enabled)
+		router := Router(nil, nil, nil, zap.NewNop(), nil, nil, enabled)
 		for _, path := range []string{
 			"/docs", "/openapi.json", "/openapi.yaml",
 			"/openapi-3.0.json", "/openapi-3.0.yaml", "/schemas/ExampleBody.json",
@@ -43,7 +43,7 @@ func TestDocsToggle(t *testing.T) {
 }
 
 func TestCatalogOpenAPITypes(t *testing.T) {
-	router := Router(nil, nil, nil, zap.NewNop(), nil, true)
+	router := Router(nil, nil, nil, zap.NewNop(), nil, nil, true)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
 	if rec.Code != http.StatusOK {
@@ -60,16 +60,18 @@ func TestCatalogOpenAPITypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, fields := range map[string][]string{
-		"CardData":        {"id", "name", "localId", "category", "set", "attacks", "abilities", "variants"},
-		"CatalogSet":      {"uuid", "id", "logo", "releaseDate", "serie"},
-		"CatalogSeries":   {"id", "name"},
-		"Attack":          {"name", "damage", "effect"},
-		"Ability":         {"name", "effect"},
-		"Variants":        {"normal", "reverse", "holo", "firstEdition", "wPromo"},
-		"CardPricing":     {"cardmarket"},
-		"CardmarketPrice": {"trend", "avg30", "isHolo", "updated"},
-		"PriceSnapshot":   {"provider", "currency", "pricing", "fetchedAt", "sourceUpdatedAt"},
-		"Filters":         {"types", "rarities"},
+		"CardData":            {"id", "name", "localId", "category", "set", "attacks", "abilities"},
+		"CatalogSet":          {"uuid", "id", "logo", "releaseDate", "serie"},
+		"CatalogSeries":       {"id", "name"},
+		"Attack":              {"name", "damage", "effect"},
+		"Ability":             {"name", "effect"},
+		"Variant":             {"id", "type", "subtype", "stamps", "pricing", "isActive"},
+		"CardPricing":         {"cardmarket"},
+		"CardmarketPrice":     {"trend", "avg30", "resolution", "sourcePriceKey", "source", "updated"},
+		"CardmarketReference": {"productId", "standardTrend", "standardAvg30", "foilTrend", "foilAvg30", "updated"},
+		"CardResponse":        {"referencePricing", "variants"},
+		"PriceSnapshot":       {"variantId", "provider", "currency", "pricing", "fetchedAt", "sourceUpdatedAt"},
+		"Filters":             {"types", "rarities", "variants"},
 	} {
 		schema, ok := spec.Components.Schemas[name]
 		if !ok {

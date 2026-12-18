@@ -92,15 +92,15 @@ CREATE TABLE catalog_cards (
     types TEXT[],
     description TEXT,
 
+    -- A parent price is a market reference, not an owned variant valuation.
+    cardmarket_reference JSONB CHECK (jsonb_typeof(cardmarket_reference) = 'object'),
+    -- All declared products, including unmapped printings, for collision detection.
+    cardmarket_product_ids BIGINT[] NOT NULL DEFAULT '{}',
+
     -- The importer retains only name and effect, plus attack damage.
     abilities JSONB CHECK (jsonb_typeof(abilities) = 'array'),
     attacks JSONB CHECK (jsonb_typeof(attacks) = 'array'),
     effect TEXT,
-
-    -- The importer retains normal, reverse, holo, firstEdition
-    -- and wPromo variant flags.
-    variants JSONB NOT NULL DEFAULT '{}'::jsonb
-        CHECK (jsonb_typeof(variants) = 'object'),
 
     source_updated_at TIMESTAMPTZ,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -138,54 +138,73 @@ CREATE INDEX catalog_cards_types_idx
 
 
 -- ============================================================
--- Cardmarket Price History
+-- Catalog Variants and Cardmarket Price History
 -- ============================================================
 
--- Stores append-only Cardmarket price observations in EUR.
--- The importer selects a consistent normal or holo price pair.
+CREATE INDEX catalog_cards_marketplace_products_idx
+    ON catalog_cards USING GIN (cardmarket_product_ids)
+    WHERE is_active;
+
+CREATE TABLE catalog_card_variants (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    card_id UUID NOT NULL REFERENCES catalog_cards (id) ON DELETE RESTRICT,
+
+    -- Printing keys use an upstream ID or a hash of generated printing attributes.
+    source_key TEXT NOT NULL
+        CONSTRAINT catalog_card_variants_source_key_check
+        CHECK (
+            source_key LIKE 'tcgdex:_%'
+            OR source_key ~ '^generated:[0-9a-f]{64}$'
+        ),
+    tcgdex_variant_id TEXT,
+    type TEXT NOT NULL,
+    subtype TEXT,
+    size TEXT,
+    foil TEXT,
+    stamps TEXT[] NOT NULL DEFAULT '{}',
+    cardmarket_product_id BIGINT,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+
+    fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (card_id, source_key)
+);
+
+CREATE INDEX catalog_card_variants_type_idx
+    ON catalog_card_variants (type, card_id)
+    WHERE is_active;
+
 CREATE TABLE catalog_card_prices (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    variant_id UUID NOT NULL REFERENCES catalog_card_variants (id) ON DELETE RESTRICT,
 
-    card_id UUID NOT NULL
-        REFERENCES catalog_cards (id)
-        ON DELETE RESTRICT,
-
-    trend NUMERIC CHECK (trend >= 0),
-    avg30 NUMERIC CHECK (avg30 >= 0),
-    is_holo BOOLEAN NOT NULL DEFAULT FALSE,
+    cardmarket_product_id BIGINT,
+    source_price_key TEXT CHECK (source_price_key IN ('standard', 'foil')),
+    price_source TEXT CHECK (price_source IN ('card', 'variant')),
+    resolution TEXT NOT NULL CHECK (resolution IN ('mapped', 'shared', 'unavailable')),
+    trend NUMERIC CHECK (trend > 0),
+    avg30 NUMERIC CHECK (avg30 > 0),
 
     source_updated_at TIMESTAMPTZ,
     fetched_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-
-    -- UTC observation date used when the upstream timestamp is absent.
     observed_on DATE GENERATED ALWAYS AS (
         (fetched_at AT TIME ZONE 'UTC')::DATE
     ) STORED,
 
     CHECK (
-        trend IS NOT NULL
-        OR avg30 IS NOT NULL
+        (resolution = 'unavailable' AND trend IS NULL AND avg30 IS NULL
+            AND price_source IS NULL)
+        OR (resolution <> 'unavailable' AND source_price_key IS NOT NULL
+            AND price_source IS NOT NULL
+            AND (trend IS NOT NULL OR avg30 IS NOT NULL))
     )
 );
 
--- Prevents repeated imports of the same upstream price observation.
-CREATE UNIQUE INDEX catalog_card_prices_source_unique_idx
-    ON catalog_card_prices (card_id, source_updated_at)
-    WHERE source_updated_at IS NOT NULL;
-
--- Allows at most one observation per UTC day without a source timestamp.
+-- Availability is observed daily, even when the provider timestamp is absent.
 CREATE UNIQUE INDEX catalog_card_prices_observation_unique_idx
-    ON catalog_card_prices (card_id, observed_on)
-    WHERE source_updated_at IS NULL;
+    ON catalog_card_prices (variant_id, observed_on);
 
--- Supports both latest-price lookups and historical price retrieval.
 CREATE INDEX catalog_card_prices_history_idx
-    ON catalog_card_prices (
-        card_id,
-        (COALESCE(source_updated_at, fetched_at)) DESC,
-        fetched_at DESC,
-        id DESC
-    );
+    ON catalog_card_prices (variant_id, fetched_at DESC, id DESC);
 
 
 -- ============================================================
@@ -218,9 +237,57 @@ JOIN catalog_series r
     ON r.locale = s.locale
    AND r.tcgdex_id = s.series_tcgdex_id;
 
--- Builds the card projection used for retrieval and search.
--- Includes localized set metadata, stored image references and the
--- latest available price observation. Cards without prices remain visible.
+-- The latest observation, including unavailable prices, belongs to a variant.
+CREATE VIEW catalog_variant_details AS
+SELECT
+    v.id,
+    v.card_id,
+    v.type,
+    (v.is_active AND c.is_active)::boolean AS is_active,
+    CASE WHEN v.is_active AND c.is_active AND p.resolution = 'mapped' AND NOT p.conflicted THEN p.trend END AS trend,
+    jsonb_build_object(
+        'id', v.id,
+        'tcgdexId', v.tcgdex_variant_id,
+        'type', v.type,
+        'subtype', v.subtype,
+        'size', v.size,
+        'foil', v.foil,
+        'stamps', v.stamps,
+        'isActive', v.is_active AND c.is_active,
+        'pricing', CASE
+            WHEN v.is_active AND c.is_active AND p.resolution IN ('mapped', 'shared')
+                 AND NOT p.conflicted THEN jsonb_build_object(
+                'cardmarket', jsonb_build_object(
+                    'trend', p.trend,
+                    'avg30', p.avg30,
+                    'currency', 'EUR',
+                    'resolution', p.resolution,
+                    'sourcePriceKey', p.source_price_key,
+                    'source', p.price_source,
+                    'updated', p.source_updated_at,
+                    'fetchedAt', p.fetched_at
+                )
+            )
+            ELSE NULL
+        END
+    ) AS variant
+FROM catalog_card_variants v
+JOIN catalog_cards c ON c.id = v.card_id
+LEFT JOIN LATERAL (
+    SELECT price.*, EXISTS (
+        SELECT 1
+        FROM catalog_cards other
+        WHERE other.is_active
+          AND other.tcgdex_id <> c.tcgdex_id
+          AND other.cardmarket_product_ids @> ARRAY[price.cardmarket_product_id]
+    ) AS conflicted
+    FROM catalog_card_prices price
+    WHERE price.variant_id = v.id
+    ORDER BY price.fetched_at DESC, price.id DESC
+    LIMIT 1
+) p ON TRUE;
+
+-- Includes inactive cards for existing ownership; catalog endpoints filter them.
 CREATE VIEW catalog_card_details AS
 SELECT
     c.id,
@@ -231,12 +298,15 @@ SELECT
     c.set_tcgdex_id,
     c.rarity,
     c.types,
+    c.is_active,
     s.name AS set_name,
     s.release_date,
-    p.trend,
+    v.min_trend AS trend,
+    v.max_trend,
     jsonb_build_object(
         'id', c.id,
         'locale', c.locale,
+        'isActive', c.is_active,
         'data', jsonb_strip_nulls(
             jsonb_build_object(
                 'id', c.tcgdex_id,
@@ -252,22 +322,26 @@ SELECT
                 'attacks', c.attacks,
                 'abilities', c.abilities,
                 'effect', c.effect,
-                'variants', c.variants,
                 'updated', c.source_updated_at
             )
         ),
         'imageLow', c.image_low_object_key,
         'imageHigh', c.image_high_object_key,
-        'pricing', CASE
-            WHEN p.id IS NULL THEN '{}'::jsonb
-            ELSE jsonb_build_object(
-                'cardmarket', jsonb_build_object(
-                    'trend', p.trend,
-                    'avg30', p.avg30,
-                    'isHolo', p.is_holo,
-                    'updated', p.source_updated_at
-                )
-            )
+        'variants', COALESCE(v.variants, '[]'::jsonb),
+        'referencePricing', CASE
+            WHEN c.is_active AND c.cardmarket_reference IS NOT NULL
+                 AND c.cardmarket_reference->>'productId' IS NOT NULL
+                 AND NOT EXISTS (
+                     SELECT 1
+                     FROM catalog_cards other
+                     WHERE other.is_active
+                       AND other.tcgdex_id <> c.tcgdex_id
+                       AND other.cardmarket_product_ids @> ARRAY[
+                           (c.cardmarket_reference->>'productId')::bigint
+                       ]
+                 )
+            THEN c.cardmarket_reference
+            ELSE NULL
         END
     ) AS card
 FROM catalog_cards c
@@ -276,20 +350,13 @@ JOIN catalog_set_details s
    AND s.tcgdex_id = c.set_tcgdex_id
 LEFT JOIN LATERAL (
     SELECT
-        id,
-        trend,
-        avg30,
-        is_holo,
-        source_updated_at
-    FROM catalog_card_prices
+        jsonb_agg(variant ORDER BY type, id) AS variants,
+        min(trend) AS min_trend,
+        max(trend) AS max_trend
+    FROM catalog_variant_details
     WHERE card_id = c.id
-    ORDER BY
-        COALESCE(source_updated_at, fetched_at) DESC,
-        fetched_at DESC,
-        id DESC
-    LIMIT 1
-) p ON TRUE
-WHERE c.is_active;
+      AND is_active
+) v ON TRUE;
 
 
 -- ============================================================
@@ -320,8 +387,10 @@ CREATE TABLE catalog_bootstrap_state (
 -- Remove views and dependent tables in reverse dependency order.
 DROP TABLE catalog_bootstrap_state;
 DROP VIEW catalog_card_details;
+DROP VIEW catalog_variant_details;
 DROP VIEW catalog_set_details;
 DROP TABLE catalog_card_prices;
+DROP TABLE catalog_card_variants;
 DROP TABLE catalog_cards;
 DROP TABLE catalog_sets;
 DROP TABLE catalog_series;

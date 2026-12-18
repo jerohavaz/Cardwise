@@ -1,8 +1,11 @@
 SQLC_VERSION := v1.31.1
-.PHONY: generate tidy fmt fmt-check lint test test-integration test-race vet build up down logs
+.PHONY: generate openapi tidy fmt fmt-check lint test test-integration test-race vet build up down logs
 
 generate:
 	go run github.com/sqlc-dev/sqlc/cmd/sqlc@$(SQLC_VERSION) generate
+
+openapi:
+	go run ./cmd/cardwise openapi > ../openapi/openapi.json
 
 tidy:
 	go mod tidy
