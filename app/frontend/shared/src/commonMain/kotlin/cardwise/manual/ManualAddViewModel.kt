@@ -9,6 +9,8 @@ import cardwise.api.Api
 import cardwise.api.CatalogPageSize
 import cardwise.api.generated.models.CardResponse
 import cardwise.api.generated.models.Variant
+import cardwise.card.CollectionAdder
+import cardwise.card.activeVariants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -31,12 +33,6 @@ data class ManualAddUiState(
     val hasMore: Boolean = false,
     val isSearching: Boolean = false,
     val searchFailed: Boolean = false,
-    /** Variants on their way to the server. */
-    val adding: Set<String> = emptySet(),
-    /** How often each variant was added since the screen opened. */
-    val added: Map<String, Int> = emptyMap(),
-    /** Variants the server did not confirm; the row offers a retry. */
-    val failed: Set<String> = emptySet(),
 ) {
     /** Results only show once the user typed something or chose a filter. */
     val hasSearch: Boolean get() = query.isNotBlank() || type != null || rarity != null
@@ -50,6 +46,9 @@ class ManualAddViewModel(private val api: Api) : ViewModel() {
 
     var state by mutableStateOf(ManualAddUiState())
         private set
+
+    /** Adds the variants from the results and counts them since the screen opened. */
+    val adder = CollectionAdder(api, viewModelScope)
 
     private var searching: Job? = null
 
@@ -74,10 +73,11 @@ class ManualAddViewModel(private val api: Api) : ViewModel() {
         search()
     }
 
-    /** Starts over each time the screen opens, so old counts never look like the collection's. */
+    /** Starts over each time the screen is opened anew, so old counts never look like the collection's. */
     fun reset() {
         searching?.cancel()
         state = ManualAddUiState()
+        adder.reset()
         viewModelScope.launch {
             try {
                 val filters = api.catalogFilters()
@@ -105,33 +105,12 @@ class ManualAddViewModel(private val api: Api) : ViewModel() {
             state = state.copy(isSearching = true, searchFailed = false)
             try {
                 val cards = api.searchCatalog(query, type, rarity)
-                val results = cards.flatMap { card ->
-                    card.variants.orEmpty().filter { it.isActive }.map { Printing(card, it) }
-                }
+                val results = cards.flatMap { card -> card.activeVariants().map { Printing(card, it) } }
                 state = state.copy(results = results, hasMore = cards.size == CatalogPageSize, isSearching = false)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 state = state.copy(isSearching = false, searchFailed = true)
-            }
-        }
-    }
-
-    /** Adds one copy of the variant; also used to retry after an error. */
-    fun add(printing: Printing) {
-        val id = printing.variant.id
-        if (id in state.adding) return
-        state = state.copy(adding = state.adding + id, failed = state.failed - id)
-        viewModelScope.launch {
-            try {
-                api.addToCollection(id, quantity = 1)
-                val count = (state.added[id] ?: 0) + 1
-                state = state.copy(adding = state.adding - id, added = state.added + (id to count))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The selection stays, so the user can send it again.
-                state = state.copy(adding = state.adding - id, failed = state.failed + id)
             }
         }
     }

@@ -23,6 +23,7 @@ import cardwise.api.generated.models.EntryBody
 import cardwise.card.CardThumbnail
 import cardwise.card.FilterSheet
 import cardwise.card.cardMeta
+import cardwise.card.formatEuro
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.CardwiseIconButton
@@ -62,12 +63,16 @@ import cardwise.shared.generated.resources.collection_subtitle
 import cardwise.shared.generated.resources.collection_unsaved_quantity
 import cardwise.shared.generated.resources.collection_unsaved_removal
 import cardwise.shared.generated.resources.nav_collection
-import kotlin.math.roundToLong
 import org.jetbrains.compose.resources.stringResource
 
 /** The collection tab: the user's cards with search, filters, quantities and removal. */
 @Composable
-fun CollectionScreen(viewModel: CollectionViewModel, onScan: () -> Unit, onManualAdd: () -> Unit) {
+fun CollectionScreen(
+    viewModel: CollectionViewModel,
+    onScan: () -> Unit,
+    onManualAdd: () -> Unit,
+    onOpenCard: (cardId: String) -> Unit,
+) {
     val state = viewModel.state
     var showFilter by remember { mutableStateOf(false) }
 
@@ -182,6 +187,7 @@ fun CollectionScreen(viewModel: CollectionViewModel, onScan: () -> Unit, onManua
                     onQuantityChange = { viewModel.changeQuantity(entry, it) },
                     onRemove = { viewModel.askRemoval(entry) },
                     onRetry = { viewModel.retry(entry.id) },
+                    onOpen = { onOpenCard(entry.card.id) },
                 )
             }
         }
@@ -225,6 +231,7 @@ private fun EntryRow(
     onQuantityChange: (Int) -> Unit,
     onRemove: () -> Unit,
     onRetry: () -> Unit,
+    onOpen: () -> Unit,
 ) {
     val card = entry.card
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -236,7 +243,7 @@ private fun EntryRow(
             quantity = entry.quantity,
             onQuantityChange = onQuantityChange,
             onRemove = onRemove,
-            onClick = {},
+            onClick = onOpen,
             artwork = { CardThumbnail(card) },
         )
         if (unsaved != null) {
@@ -252,10 +259,4 @@ private fun EntryRow(
             )
         }
     }
-}
-
-/** 14.8 → "14,80 €" */
-private fun formatEuro(value: Double): String {
-    val cents = (value * 100).roundToLong()
-    return "${cents / 100},${(cents % 100).toString().padStart(2, '0')} €"
 }

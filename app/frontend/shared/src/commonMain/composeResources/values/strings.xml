@@ -127,6 +127,22 @@
     <string name="manual_empty_message">Versuche eine andere Suche.</string>
     <string name="manual_search_failed">Suche fehlgeschlagen</string>
 
+    <!-- Kartendetails -->
+    <string name="details_title">Kartendetails</string>
+    <string name="details_error_title">Karte nicht geladen</string>
+    <string name="details_tab_overview">Überblick</string>
+    <string name="details_tab_market">Markt</string>
+    <string name="details_fact_type">Typ</string>
+    <string name="details_fact_hp">KP</string>
+    <string name="details_fact_set">Set</string>
+    <string name="details_fact_rarity">Seltenheit</string>
+    <string name="details_attacks">Attacken</string>
+    <string name="details_price_source">Cardmarket-Trend</string>
+    <string name="details_price_source_dated">Cardmarket-Trend · Stand %1$s</string>
+    <string name="details_price_date">Stand %1$s</string>
+    <string name="details_no_price">Kein Preis verfügbar</string>
+    <string name="details_add">Zur Sammlung</string>
+
     <!-- Profil -->
     <string name="profile_signed_in_as">Angemeldet als @%1$s</string>
     <string name="action_logout">Abmelden</string>
