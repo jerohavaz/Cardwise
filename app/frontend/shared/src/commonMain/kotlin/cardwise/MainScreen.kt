@@ -78,6 +78,10 @@ fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
                         detailsBack = collectionPage
                         collectionPage = CollectionPage.Details
                     }
+                    // The system back gesture leads to the same page as the back button of each page.
+                    PlatformBackHandler(enabled = collectionPage != CollectionPage.Overview) {
+                        collectionPage = if (collectionPage == CollectionPage.Details) detailsBack else CollectionPage.Overview
+                    }
                     when (collectionPage) {
                         CollectionPage.Overview -> CollectionScreen(
                             viewModel = viewModel(key = "collection-$username") { CollectionViewModel(api) },
