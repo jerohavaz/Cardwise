@@ -79,6 +79,8 @@ kotlin {
            sourceSetTreeName = "test"
        }.configure {
            instrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+           // Tests that read fixture files from the host cannot run on a device.
+           instrumentationRunnerArguments["notAnnotation"] = "cardwise.scan.recognition.HostOnly"
        }
     }
     

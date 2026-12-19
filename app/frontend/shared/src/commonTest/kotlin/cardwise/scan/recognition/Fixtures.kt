@@ -42,3 +42,8 @@ internal object Fixtures {
         )
     }
 }
+
+/** For tests that need the host fixture files: not run on Android devices, only on the JVM and the iOS simulator. */
+@OptIn(ExperimentalMultiplatform::class)
+@OptionalExpectation
+expect annotation class HostOnly()

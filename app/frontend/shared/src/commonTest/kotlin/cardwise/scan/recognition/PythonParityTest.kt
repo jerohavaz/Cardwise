@@ -37,6 +37,7 @@ class PythonParityTest {
     }
 
     @Test
+    @HostOnly
     fun textHelpersMatchPython() {
         val strings = Fixtures.json("text_cases.json").jsonObject.getValue("strings").jsonArray
         val failures = ArrayList<String>()
@@ -60,6 +61,7 @@ class PythonParityTest {
     }
 
     @Test
+    @HostOnly
     fun nameSimilarityMatchesPython() {
         val pairs = Fixtures.json("text_cases.json").jsonObject.getValue("similarity").jsonArray
         val failures = ArrayList<String>()
@@ -74,6 +76,7 @@ class PythonParityTest {
     }
 
     @Test
+    @HostOnly
     fun catalogueCandidatesAndSuggestionsMatchPython() {
         val cases = Fixtures.json("ranking_cases.json").jsonArray
         val catalogue = Fixtures.catalogue
@@ -118,6 +121,7 @@ class PythonParityTest {
     }
 
     @Test
+    @HostOnly
     fun ocrFieldExtractionMatchesPython() {
         val cases = Fixtures.json("ocr_field_cases.json").jsonArray
         val failures = ArrayList<String>()
@@ -140,6 +144,7 @@ class PythonParityTest {
     }
 
     @Test
+    @HostOnly
     fun visualSearchMatchesNumpy() {
         val expected = Fixtures.json("visual_golden.json").jsonArray.map {
             val (id, score) = it.jsonArray
@@ -153,6 +158,7 @@ class PythonParityTest {
     }
 
     @Test
+    @HostOnly
     fun bicubicResizeMatchesPillow() {
         val width = 1200
         val height = 1600
@@ -171,6 +177,7 @@ class PythonParityTest {
     }
 
     @Test
+    @HostOnly
     fun encoderInputMatchesGoldenInput() {
         // Same synthetic image as cardscan/deploy.py uses for the bundle's golden vectors.
         val width = 200
