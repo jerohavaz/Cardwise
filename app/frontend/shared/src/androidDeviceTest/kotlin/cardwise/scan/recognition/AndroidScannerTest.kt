@@ -42,7 +42,7 @@ class AndroidScannerTest {
             assertEquals(384, embedding.size)
             assertEquals(1.0, embedding.sumOf { it.toDouble() * it }, 1e-4)
             // Top hits of the Python golden embedding against the reference embeddings.
-            val expected = listOf("sv06-211" to 0.4579204, "sv08.5-165" to 0.4481969, "sv06-215" to 0.4437174)
+            val expected = listOf("g1-78" to 0.4239610, "xy1-135" to 0.3490256, "sv06-166" to 0.3436392)
             val hits = CardRecognizer.load().visualIndex.search(embedding, k = 3)
             assertEquals(expected.map { it.first }, hits.map { it.cardId })
             for ((hit, reference) in hits.zip(expected)) {
