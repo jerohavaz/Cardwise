@@ -97,6 +97,8 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.camera.camera2)
             implementation(libs.androidx.camera.view)
+            implementation(libs.onnxruntime.android)
+            implementation(libs.mlkit.textRecognition)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
