@@ -4,6 +4,7 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
+import android.system.Os
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -68,7 +69,11 @@ internal class AndroidScannerPlatform(private val context: Context) : ScannerPla
 }
 
 private class OnnxCardEncoder(model: File) : CardEncoder {
-    private val environment = OrtEnvironment.getEnvironment()
+    private val environment = run {
+        // ONNX Runtime sends usage telemetry to Microsoft unless this is set before it starts.
+        Os.setenv("ORT_DISABLE_TELEMETRY", "1", true)
+        OrtEnvironment.getEnvironment()
+    }
     private val session: OrtSession = environment.createSession(model.absolutePath)
 
     override fun encode(pixelValues: FloatArray): FloatArray {
