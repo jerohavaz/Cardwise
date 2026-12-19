@@ -59,7 +59,7 @@ private val ViewfinderBackground = Color(0xFF111E38)
  * card recognition (#35) continues from here.
  */
 @Composable
-fun ScanScreen(onBack: () -> Unit) {
+fun ScanScreen(onBack: () -> Unit, onManualAdd: () -> Unit) {
     var takePhoto by remember { mutableStateOf<(suspend () -> ImageBitmap)?>(null) }
     var photo by remember { mutableStateOf<ImageBitmap?>(null) }
     var error by remember { mutableStateOf<CameraError?>(null) }
@@ -119,10 +119,9 @@ fun ScanScreen(onBack: () -> Unit) {
                 }
             }
         }
-        // Manual search follows with #33.
         CardwiseButton(
             text = stringResource(Res.string.scan_manual),
-            onClick = {},
+            onClick = onManualAdd,
             variant = ButtonVariant.Neutral,
             modifier = Modifier.fillMaxWidth(),
         )

@@ -65,8 +65,10 @@
     <string name="collection_count">%1$d verschiedene</string>
     <string name="collection_search_placeholder">Deine Karten durchsuchen</string>
     <string name="collection_filter_all">✦ Alle</string>
-    <string name="collection_filter_title">Filter</string>
     <string name="collection_filter_rarity">Seltenheit</string>
+    <string name="collection_filter_rarity_search">Seltenheit suchen</string>
+    <string name="collection_filter_rarity_empty">Keine Seltenheit gefunden</string>
+    <string name="collection_filter_all_rarities">Alle Seltenheiten</string>
     <string name="collection_filter_active_rarity">%1$s ✕</string>
     <string name="collection_filter_apply">Filter übernehmen</string>
     <string name="collection_filter_reset">Alle Filter zurücksetzen</string>
@@ -100,6 +102,22 @@
     <string name="scan_denied_message">Erlaube den Zugriff in den Systemeinstellungen oder füge die Karte manuell hinzu.</string>
     <string name="scan_unavailable_title">Kamera nicht verfügbar</string>
     <string name="scan_unavailable_message">Dieses Gerät hat keine Kamera. Füge die Karte manuell hinzu.</string>
+
+    <!-- Manuell hinzufügen -->
+    <string name="manual_title">Manuell hinzufügen</string>
+    <string name="manual_search_placeholder">Kartenname oder Nummer eingeben</string>
+    <string name="manual_start_title">Karte suchen</string>
+    <string name="manual_start_message">Suche nach Name oder Nummer oder wähle einen Typ.</string>
+    <string name="manual_results">Karten auswählen</string>
+    <string name="manual_result_count">%1$d Treffer</string>
+    <string name="manual_more_results">Mehr als %1$d Karten gefunden · Grenze die Suche ein</string>
+    <string name="manual_add">Hinzufügen</string>
+    <string name="manual_adding">Wird hinzugefügt …</string>
+    <string name="manual_added">✓ %1$d×</string>
+    <string name="manual_add_failed">Nicht hinzugefügt · Erneut versuchen</string>
+    <string name="manual_empty_title">Keine Karte gefunden</string>
+    <string name="manual_empty_message">Versuche eine andere Suche.</string>
+    <string name="manual_search_failed">Suche fehlgeschlagen</string>
 
     <!-- Profil -->
     <string name="profile_signed_in_as">Angemeldet als @%1$s</string>

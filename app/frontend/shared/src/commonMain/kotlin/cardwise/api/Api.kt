@@ -1,9 +1,12 @@
 package cardwise.api
 
 import cardwise.api.generated.apis.AuthenticationApi
+import cardwise.api.generated.apis.CatalogApi
 import cardwise.api.generated.apis.CollectionApi
 import cardwise.api.generated.apis.SessionsApi
 import cardwise.api.generated.apis.UsersApi
+import cardwise.api.generated.models.AddInputBody
+import cardwise.api.generated.models.CardResponse
 import cardwise.api.generated.models.ChallengeBody
 import cardwise.api.generated.models.ChallengeInputBody
 import cardwise.api.generated.models.ChangeInputBody
@@ -17,6 +20,9 @@ import cardwise.api.generated.models.VerifyOutputBody
 import cardwise.auth.TokenStore
 import io.ktor.client.plugins.auth.authProvider
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
+
+/** Most cards one catalog search returns (the backend's page limit). */
+const val CatalogPageSize = 100
 
 /**
  * Calls the backend endpoints.
@@ -32,6 +38,7 @@ class Api(baseUrl: String, private val store: TokenStore) {
     private val users = UsersApi(baseUrl, client)
     private val sessions = SessionsApi(baseUrl, client)
     private val collection = CollectionApi(baseUrl, client)
+    private val catalog = CatalogApi(baseUrl, client)
 
     /** Sends a 6-digit sign-in code to the email address. */
     suspend fun requestCode(email: String): ChallengeBody =
@@ -69,6 +76,18 @@ class Api(baseUrl: String, private val store: TokenStore) {
     /** Returns the user's collection entries, at most 100 (the backend's page limit). */
     suspend fun listCollection(query: String, type: String?, rarity: String?): List<EntryBody> =
         collection.listCollection(q = query.ifBlank { null }, limit = 100, type = type, rarity = rarity).body()
+
+    /** Searches the catalog by card name, set name or card number, optionally filtered; at most 100 cards. */
+    suspend fun searchCatalog(query: String, type: String?, rarity: String?): List<CardResponse> =
+        catalog.searchCatalog(q = query.ifBlank { null }, limit = CatalogPageSize, type = type, rarity = rarity).body()
+
+    /** Returns the types and rarities found in the catalog. */
+    suspend fun catalogFilters(): Filters =
+        catalog.getCatalogFilters().body()
+
+    /** Adds a card variant to the collection (or raises its quantity) and returns the entry. */
+    suspend fun addToCollection(variantId: String, quantity: Int): EntryBody =
+        collection.addCollectionCard(AddInputBody(variantId = variantId, quantity = quantity)).body()
 
     /** Returns the types and rarities found in the user's collection. */
     suspend fun collectionFilters(): Filters =

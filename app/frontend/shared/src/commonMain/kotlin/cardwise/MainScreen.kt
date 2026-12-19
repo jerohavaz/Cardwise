@@ -21,6 +21,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cardwise.api.Api
 import cardwise.collection.CollectionScreen
 import cardwise.collection.CollectionViewModel
+import cardwise.manual.ManualAddScreen
+import cardwise.manual.ManualAddViewModel
 import cardwise.scan.ScanScreen
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
@@ -34,6 +36,9 @@ import cardwise.shared.generated.resources.main_tab_placeholder
 import cardwise.shared.generated.resources.profile_signed_in_as
 import org.jetbrains.compose.resources.stringResource
 
+/** Pages of the collection tab. */
+private enum class CollectionPage { Overview, Scan, ManualAdd }
+
 /** Space the floating navigation bar covers at the bottom of the screen. */
 private val NavBarSpace = 110.dp
 
@@ -41,8 +46,8 @@ private val NavBarSpace = 110.dp
 @Composable
 fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Pokedex) }
-    // The scanner opens on top of the collection tab.
-    var scanning by rememberSaveable { mutableStateOf(false) }
+    // Scanner and manual add open on top of the collection tab.
+    var collectionPage by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
     Box(
         Modifier
             .fillMaxSize()
@@ -56,10 +61,20 @@ fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
             when (tab) {
                 MainTab.Pokedex -> TabPlaceholder(tab)
                 // One view model per user, so a new sign-in never shows the previous user's cards.
-                MainTab.Collection -> if (scanning) {
-                    ScanScreen(onBack = { scanning = false })
-                } else {
-                    CollectionScreen(viewModel(key = "collection-$username") { CollectionViewModel(api) }, onScan = { scanning = true })
+                MainTab.Collection -> when (collectionPage) {
+                    CollectionPage.Overview -> CollectionScreen(
+                        viewModel = viewModel(key = "collection-$username") { CollectionViewModel(api) },
+                        onScan = { collectionPage = CollectionPage.Scan },
+                        onManualAdd = { collectionPage = CollectionPage.ManualAdd },
+                    )
+                    CollectionPage.Scan -> ScanScreen(
+                        onBack = { collectionPage = CollectionPage.Overview },
+                        onManualAdd = { collectionPage = CollectionPage.ManualAdd },
+                    )
+                    CollectionPage.ManualAdd -> ManualAddScreen(
+                        viewModel = viewModel(key = "manual-$username") { ManualAddViewModel(api) },
+                        onBack = { collectionPage = CollectionPage.Overview },
+                    )
                 }
                 MainTab.Profile -> ProfileTab(username, onLogout)
             }
