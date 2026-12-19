@@ -2,6 +2,7 @@ package cardwise.api
 
 import cardwise.api.generated.apis.AuthenticationApi
 import cardwise.api.generated.apis.CatalogApi
+import cardwise.api.generated.apis.CatalogApi.SortSearchCatalog
 import cardwise.api.generated.apis.CollectionApi
 import cardwise.api.generated.apis.SessionsApi
 import cardwise.api.generated.apis.UsersApi
@@ -77,9 +78,20 @@ class Api(baseUrl: String, private val store: TokenStore) {
     suspend fun listCollection(query: String, type: String?, rarity: String?): List<EntryBody> =
         collection.listCollection(q = query.ifBlank { null }, limit = 100, type = type, rarity = rarity).body()
 
-    /** Searches the catalog by card name, set name or card number, optionally filtered; at most 100 cards. */
-    suspend fun searchCatalog(query: String, type: String?, rarity: String?): List<CardResponse> =
-        catalog.searchCatalog(q = query.ifBlank { null }, limit = CatalogPageSize, type = type, rarity = rarity).body()
+    /**
+     * Searches the catalog by card name, set name or card number, optionally filtered and sorted.
+     * Returns at most [limit] cards (backend maximum 100), starting at [offset] for loading more.
+     */
+    suspend fun searchCatalog(
+        query: String,
+        type: String?,
+        rarity: String?,
+        sort: SortSearchCatalog = SortSearchCatalog.NAME,
+        offset: Int = 0,
+        limit: Int = CatalogPageSize,
+    ): List<CardResponse> =
+        catalog.searchCatalog(q = query.ifBlank { null }, limit = limit, type = type, rarity = rarity, sort = sort, offset = offset)
+            .body()
 
     /** Returns one catalog card with its variants and prices. */
     suspend fun card(id: String): CardResponse =
