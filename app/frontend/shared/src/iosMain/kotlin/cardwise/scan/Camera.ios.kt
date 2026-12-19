@@ -51,7 +51,6 @@ import platform.darwin.dispatch_get_main_queue
 import platform.darwin.dispatch_queue_create
 import platform.posix.memcpy
 
-/** AVFoundation preview with photo capture. */
 @OptIn(ExperimentalForeignApi::class)
 @Composable
 actual fun CameraPreview(
@@ -82,7 +81,6 @@ actual fun CameraPreview(
     UIKitView(factory = { PreviewView(current.session) }, modifier = modifier)
 }
 
-/** Asks for camera access the first time; afterwards returns the user's earlier choice. */
 private suspend fun cameraAccess(): Boolean =
     when (AVCaptureDevice.authorizationStatusForMediaType(AVMediaTypeVideo)) {
         AVAuthorizationStatusAuthorized -> true
@@ -103,23 +101,22 @@ private class Camera private constructor(val session: AVCaptureSession, private 
 
     fun stop() = dispatch_async(queue) { session.stopRunning() }
 
-    /** Takes a photo into memory (no file) and turns it upright. */
-    suspend fun takePhoto(): ImageBitmap = suspendCancellableCoroutine { continuation ->
-        // Portrait, like the preview; the photo stores this as its orientation.
-        output.connectionWithMediaType(AVMediaTypeVideo)?.let {
-            if (it.isVideoRotationAngleSupported(90.0)) it.videoRotationAngle = 90.0
+    suspend fun takePhoto(): ImageBitmap {
+        val connection = output.connectionWithMediaType(AVMediaTypeVideo)
+        check(session.running && connection != null && connection.active && connection.enabled) { "Camera is not running" }
+        if (connection.isVideoRotationAngleSupported(90.0)) connection.videoRotationAngle = 90.0
+        return suspendCancellableCoroutine { continuation ->
+            lateinit var capture: PhotoCapture
+            capture = PhotoCapture { result ->
+                dispatch_async(dispatch_get_main_queue()) { captures.remove(capture) }
+                result.fold(continuation::resume, continuation::resumeWithException)
+            }
+            captures += capture
+            output.capturePhotoWithSettings(AVCapturePhotoSettings.photoSettings(), capture)
         }
-        lateinit var capture: PhotoCapture
-        capture = PhotoCapture { result ->
-            dispatch_async(dispatch_get_main_queue()) { captures.remove(capture) }
-            result.fold(continuation::resume, continuation::resumeWithException)
-        }
-        captures += capture
-        output.capturePhotoWithSettings(AVCapturePhotoSettings.photoSettings(), capture)
     }
 
     companion object {
-        /** Connects the camera to a new session, or returns null if that fails. */
         fun open(device: AVCaptureDevice): Camera? {
             val input = AVCaptureDeviceInput.deviceInputWithDevice(device, null) ?: return null
             val session = AVCaptureSession()
@@ -152,7 +149,6 @@ private class PhotoCapture(private val onDone: (Result<ImageBitmap>) -> Unit) :
     }
 }
 
-/** Draws the photo in its stored orientation, so the pixels themselves are upright. */
 @OptIn(ExperimentalForeignApi::class)
 private fun NSData.toUprightBitmap(): ImageBitmap {
     val photo = UIImage.imageWithData(this) ?: error("Unreadable photo")
@@ -169,7 +165,6 @@ private fun NSData.toByteArray(): ByteArray = ByteArray(length.toInt()).apply {
     if (isNotEmpty()) usePinned { memcpy(it.addressOf(0), bytes, length) }
 }
 
-/** Shows the live camera image, filling the view. */
 @OptIn(ExperimentalForeignApi::class)
 private class PreviewView(session: AVCaptureSession) : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
     private val preview = AVCaptureVideoPreviewLayer(session = session).apply {
