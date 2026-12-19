@@ -14,7 +14,15 @@ class PricesTest {
         assertEquals("14,80 €", formatEuro(14.8))
         assertEquals("0,05 €", formatEuro(0.05))
         assertEquals("3,00 €", formatEuro(2.999))
-        assertEquals("1234,50 €", formatEuro(1234.5))
+        assertEquals("1.234,50 €", formatEuro(1234.5))
+        assertEquals("12.313,00 €", formatEuro(12313.0))
+        assertEquals("999,00 €", formatEuro(999.0))
+    }
+
+    @Test
+    fun rangeShowsLowestAndHighest() {
+        assertEquals("0,35 – 12.313,00 €", formatEuroRange(0.35, 12313.0))
+        assertEquals("1,20 €", formatEuroRange(1.2, 1.2))
     }
 
     @Test
