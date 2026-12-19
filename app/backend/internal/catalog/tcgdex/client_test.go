@@ -52,14 +52,17 @@ func TestListExcludesPocket(t *testing.T) {
 		{"sets", "serie.id", "base1"},
 	} {
 		t.Run(tc.resource, func(t *testing.T) {
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.URL.Path != "/de/"+tc.resource || r.URL.Query().Get(tc.filter) != "neq:tcgp" {
-					t.Errorf("unexpected request: %s", r.URL)
-					http.Error(w, "missing Pocket exclusion", http.StatusBadRequest)
-					return
-				}
-				_ = json.NewEncoder(w).Encode([]brief{{ID: tc.id}})
-			}))
+			server := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path != "/de/"+tc.resource ||
+						r.URL.Query().Get(tc.filter) != "neq:tcgp" {
+						t.Errorf("unexpected request: %s", r.URL)
+						http.Error(w, "missing Pocket exclusion", http.StatusBadRequest)
+						return
+					}
+					_ = json.NewEncoder(w).Encode([]brief{{ID: tc.id}})
+				}),
+			)
 			defer server.Close()
 
 			c := New(httpclient.New(), server.URL, 0)
