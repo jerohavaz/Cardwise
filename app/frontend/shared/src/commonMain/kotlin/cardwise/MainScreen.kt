@@ -21,6 +21,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cardwise.api.Api
 import cardwise.collection.CollectionScreen
 import cardwise.collection.CollectionViewModel
+import cardwise.details.CardDetailsScreen
+import cardwise.details.CardDetailsViewModel
 import cardwise.manual.ManualAddScreen
 import cardwise.manual.ManualAddViewModel
 import cardwise.scan.ScanScreen
@@ -37,7 +39,7 @@ import cardwise.shared.generated.resources.profile_signed_in_as
 import org.jetbrains.compose.resources.stringResource
 
 /** Pages of the collection tab. */
-private enum class CollectionPage { Overview, Scan, ManualAdd }
+private enum class CollectionPage { Overview, Scan, ManualAdd, Details }
 
 /** Space the floating navigation bar covers at the bottom of the screen. */
 private val NavBarSpace = 110.dp
@@ -46,8 +48,11 @@ private val NavBarSpace = 110.dp
 @Composable
 fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Pokedex) }
-    // Scanner and manual add open on top of the collection tab.
+    // Scanner, manual add and card details open on top of the collection tab.
     var collectionPage by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
+    var detailsCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Where the back button of the card details leads.
+    var detailsBack by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
     Box(
         Modifier
             .fillMaxSize()
@@ -61,20 +66,42 @@ fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
             when (tab) {
                 MainTab.Pokedex -> TabPlaceholder(tab)
                 // One view model per user, so a new sign-in never shows the previous user's cards.
-                MainTab.Collection -> when (collectionPage) {
-                    CollectionPage.Overview -> CollectionScreen(
-                        viewModel = viewModel(key = "collection-$username") { CollectionViewModel(api) },
-                        onScan = { collectionPage = CollectionPage.Scan },
-                        onManualAdd = { collectionPage = CollectionPage.ManualAdd },
-                    )
-                    CollectionPage.Scan -> ScanScreen(
-                        onBack = { collectionPage = CollectionPage.Overview },
-                        onManualAdd = { collectionPage = CollectionPage.ManualAdd },
-                    )
-                    CollectionPage.ManualAdd -> ManualAddScreen(
-                        viewModel = viewModel(key = "manual-$username") { ManualAddViewModel(api) },
-                        onBack = { collectionPage = CollectionPage.Overview },
-                    )
+                MainTab.Collection -> {
+                    val manualAdd = viewModel(key = "manual-$username") { ManualAddViewModel(api) }
+                    // Manual add starts empty when opened anew, but keeps its search when coming back from a card.
+                    val openManualAdd = {
+                        manualAdd.reset()
+                        collectionPage = CollectionPage.ManualAdd
+                    }
+                    val openCard = { cardId: String ->
+                        detailsCardId = cardId
+                        detailsBack = collectionPage
+                        collectionPage = CollectionPage.Details
+                    }
+                    when (collectionPage) {
+                        CollectionPage.Overview -> CollectionScreen(
+                            viewModel = viewModel(key = "collection-$username") { CollectionViewModel(api) },
+                            onScan = { collectionPage = CollectionPage.Scan },
+                            onManualAdd = openManualAdd,
+                            onOpenCard = openCard,
+                        )
+                        CollectionPage.Scan -> ScanScreen(
+                            onBack = { collectionPage = CollectionPage.Overview },
+                            onManualAdd = openManualAdd,
+                        )
+                        CollectionPage.ManualAdd -> ManualAddScreen(
+                            viewModel = manualAdd,
+                            onBack = { collectionPage = CollectionPage.Overview },
+                            onOpenCard = openCard,
+                        )
+                        CollectionPage.Details -> CardDetailsScreen(
+                            viewModel = viewModel(key = "details-$username") { CardDetailsViewModel(api) },
+                            cardId = checkNotNull(detailsCardId),
+                            // A card opened from the collection is already in it.
+                            canAdd = detailsBack != CollectionPage.Overview,
+                            onBack = { collectionPage = detailsBack },
+                        )
+                    }
                 }
                 MainTab.Profile -> ProfileTab(username, onLogout)
             }
