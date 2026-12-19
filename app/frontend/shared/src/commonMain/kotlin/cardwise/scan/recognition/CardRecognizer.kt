@@ -5,6 +5,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.withContext
 
+/** What the scanner knows about a card without asking the server. */
+data class CardLabel(val name: String, val number: String, val setId: String)
+
 /**
  * Combines reference-art similarity and OCR into card suggestions, like the CardHubAI prototype.
  * The image encoder and OCR run on the platform; this class only does the matching and scoring.
@@ -25,8 +28,8 @@ class CardRecognizer internal constructor(
         return rankSuggestions(catalogue, visual, ocr, matches, weights, limit = count)
     }
 
-    /** Display name and collector number of a catalogue card, e.g. for the suggestion list. */
-    fun describe(cardId: String): Pair<String, String>? = catalogue.cards[cardId]?.let { it.name to it.number }
+    /** Name, collector number and set of a catalogue card, e.g. for the suggestion list. */
+    fun describe(cardId: String): CardLabel? = catalogue.cards[cardId]?.let { CardLabel(it.name, it.number, it.setId) }
 
     companion object {
         private const val VISUAL_HITS = 20

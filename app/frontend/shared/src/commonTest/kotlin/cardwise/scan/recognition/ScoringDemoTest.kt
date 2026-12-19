@@ -36,7 +36,7 @@ class ScoringDemoTest {
             val suggestions = recognizer.suggest(embedding = null, ocr = ocr)
             println("OCR name=\"${example.name}\" number=\"${example.number}\"")
             suggestions.forEachIndexed { index, suggestion ->
-                val (name, number) = recognizer.describe(suggestion.cardId) ?: ("?" to "?")
+                val (name, number) = recognizer.describe(suggestion.cardId) ?: CardLabel("?", "?", "?")
                 println(
                     "  ${index + 1}. ${suggestion.cardId.padEnd(12)} ${name.padEnd(18)} " +
                         "#${number.padEnd(5)} score ${rounded(suggestion.score)}",
