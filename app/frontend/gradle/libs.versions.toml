@@ -19,6 +19,8 @@ coil = "3.6.3"
 camerax = "1.7.0"
 tink = "1.24.0"
 vico = "2.5.2"
+onnxruntime = "1.32.0"
+mlkit-textRecognition = "16.0.1"
 material3 = "1.12.0-alpha03"
 openapi-generator = "7.28.0"
 
@@ -54,6 +56,8 @@ coil-network-ktor = { module = "io.coil-kt.coil3:coil-network-ktor3", version.re
 androidx-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+mlkit-textRecognition = { module = "com.google.mlkit:text-recognition", version.ref = "mlkit-textRecognition" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
