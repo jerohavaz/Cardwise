@@ -42,6 +42,38 @@ func TestNotFound(t *testing.T) {
 	}
 }
 
+func TestListExcludesPocket(t *testing.T) {
+	for _, tc := range []struct {
+		resource string
+		filter   string
+		id       string
+	}{
+		{"series", "id", "base"},
+		{"sets", "serie.id", "base1"},
+	} {
+		t.Run(tc.resource, func(t *testing.T) {
+			server := httptest.NewServer(
+				http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path != "/de/"+tc.resource ||
+						r.URL.Query().Get(tc.filter) != "neq:tcgp" {
+						t.Errorf("unexpected request: %s", r.URL)
+						http.Error(w, "missing Pocket exclusion", http.StatusBadRequest)
+						return
+					}
+					_ = json.NewEncoder(w).Encode([]brief{{ID: tc.id}})
+				}),
+			)
+			defer server.Close()
+
+			c := New(httpclient.New(), server.URL, 0)
+			ids, err := c.List(context.Background(), "de", tc.resource)
+			if err != nil || len(ids) != 1 || ids[0] != tc.id {
+				t.Fatalf("ids=%v err=%v", ids, err)
+			}
+		})
+	}
+}
+
 func TestSetAndListValidation(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {

@@ -39,6 +39,14 @@ func ids(items []brief) ([]string, error) {
 
 func (c *Client) List(ctx context.Context, locale, resource string) ([]string, error) {
 	endpoint := c.endpoint(locale, resource, "")
+	// Cardwise catalogs physical cards only. Exclude the entire Pocket series,
+	// including future expansions, before fetching individual set/card details.
+	switch resource {
+	case "series":
+		endpoint += "?id=neq:tcgp"
+	case "sets":
+		endpoint += "?serie.id=neq:tcgp"
+	}
 	body, err := c.fetch(ctx, endpoint, 32<<20)
 	if err != nil {
 		return nil, err
