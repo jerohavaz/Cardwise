@@ -127,6 +127,12 @@ kotlin {
     }
 }
 
+// The scanner parity tests read fixture files from the module directory, also on the iOS simulator.
+tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+    environment("SIMCTL_CHILD_CARDWISE_SHARED_DIR", projectDir.absolutePath)
+    environment("CARDWISE_SHARED_DIR", projectDir.absolutePath)
+}
+
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
