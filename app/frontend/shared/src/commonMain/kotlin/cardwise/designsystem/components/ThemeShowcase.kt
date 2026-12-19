@@ -19,8 +19,8 @@ private fun ThemeShowcase(theme: CardwiseColorTheme) = PreviewContainer(theme) {
         onButtonClick = {},
     )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CardTile("Auralith", "LV-001 · Lumen", "14,80 €", Rarity.Legendary, onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
-        CardTile("Embera", "FR-011 · Feralis", "8,90 €", Rarity.Common, onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
+        CardTile("Auralith", "LV-001 · Lumen", "14,80 €", "Legendär", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
+        CardTile("Embera", "FR-011 · Feralis", "8,90 €", "Häufig", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BadgeTone.entries.forEach { CardwiseBadge(it.name, tone = it) }

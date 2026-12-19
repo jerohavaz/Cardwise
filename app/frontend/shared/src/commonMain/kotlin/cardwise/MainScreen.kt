@@ -25,16 +25,16 @@ import cardwise.details.CardDetailsScreen
 import cardwise.details.CardDetailsViewModel
 import cardwise.manual.ManualAddScreen
 import cardwise.manual.ManualAddViewModel
+import cardwise.pokedex.PokedexScreen
+import cardwise.pokedex.PokedexViewModel
 import cardwise.scan.ScanScreen
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
-import cardwise.designsystem.components.EmptyState
 import cardwise.designsystem.components.MainNavigationBar
 import cardwise.designsystem.components.MainTab
 import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.action_logout
-import cardwise.shared.generated.resources.main_tab_placeholder
 import cardwise.shared.generated.resources.profile_signed_in_as
 import org.jetbrains.compose.resources.stringResource
 
@@ -53,6 +53,8 @@ fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
     var detailsCardId by rememberSaveable { mutableStateOf<String?>(null) }
     // Where the back button of the card details leads.
     var detailsBack by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
+    // Card details opened from the Pokédex; null shows the catalog.
+    var pokedexCardId by rememberSaveable { mutableStateOf<String?>(null) }
     Box(
         Modifier
             .fillMaxSize()
@@ -64,7 +66,23 @@ fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             when (tab) {
-                MainTab.Pokedex -> TabPlaceholder(tab)
+                MainTab.Pokedex -> {
+                    PlatformBackHandler(enabled = pokedexCardId != null) { pokedexCardId = null }
+                    val cardId = pokedexCardId
+                    if (cardId == null) {
+                        PokedexScreen(
+                            viewModel = viewModel(key = "pokedex-$username") { PokedexViewModel(api) },
+                            onOpenCard = { pokedexCardId = it },
+                        )
+                    } else {
+                        CardDetailsScreen(
+                            viewModel = viewModel(key = "pokedex-details-$username") { CardDetailsViewModel(api) },
+                            cardId = cardId,
+                            canAdd = true,
+                            onBack = { pokedexCardId = null },
+                        )
+                    }
+                }
                 // One view model per user, so a new sign-in never shows the previous user's cards.
                 MainTab.Collection -> {
                     val manualAdd = viewModel(key = "manual-$username") { ManualAddViewModel(api) }
@@ -119,15 +137,6 @@ fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
 }
 
 /** Stand-in for a tab whose screen does not exist yet. */
-@Composable
-private fun TabPlaceholder(tab: MainTab) {
-    EmptyState(
-        icon = tab.icon,
-        title = stringResource(tab.label),
-        message = stringResource(Res.string.main_tab_placeholder),
-    )
-}
-
 @Composable
 private fun ProfileTab(username: String, onLogout: () -> Unit) {
     Column(
