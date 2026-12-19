@@ -16,7 +16,16 @@ internal object ImagePreprocessing {
 
     /** Encoder input `pixel_values` [1, 3, 224, 224] from packed 0xAARRGGBB pixels (alpha ignored). */
     fun encoderInput(argb: IntArray, width: Int, height: Int): FloatArray {
-        val rgb = resizeBicubic(argb, width, height, SIZE, SIZE)
+        require(argb.size == width * height) { "Pixel count does not match the image size" }
+        return encoderInput(width, height) { y, row -> argb.copyInto(row, 0, y * width, (y + 1) * width) }
+    }
+
+    /**
+     * Encoder input from an image read row by row ([readRow] fills one row of 0xAARRGGBB pixels).
+     * Camera photos have up to 50 megapixels; this never holds the whole photo in memory.
+     */
+    fun encoderInput(width: Int, height: Int, readRow: (y: Int, row: IntArray) -> Unit): FloatArray {
+        val rgb = resizeBicubic(width, height, SIZE, SIZE, readRow)
         val plane = SIZE * SIZE
         val out = FloatArray(3 * plane)
         for (i in 0 until plane) {
@@ -31,57 +40,65 @@ internal object ImagePreprocessing {
     /** Pillow `Image.resize((outWidth, outHeight), BICUBIC)` for RGB. Returns interleaved RGB bytes. */
     fun resizeBicubic(argb: IntArray, width: Int, height: Int, outWidth: Int, outHeight: Int): ByteArray {
         require(argb.size == width * height) { "Pixel count does not match the image size" }
+        return resizeBicubic(width, height, outWidth, outHeight) { y, row ->
+            argb.copyInto(row, 0, y * width, (y + 1) * width)
+        }
+    }
+
+    private fun resizeBicubic(
+        width: Int,
+        height: Int,
+        outWidth: Int,
+        outHeight: Int,
+        readRow: (y: Int, row: IntArray) -> Unit,
+    ): ByteArray {
         val horizontal = Coefficients(width, outWidth)
         val vertical = Coefficients(height, outHeight)
-        val src = ByteArray(width * height * 3)
-        for (i in argb.indices) {
-            val pixel = argb[i]
-            src[i * 3] = (pixel shr 16).toByte()
-            src[i * 3 + 1] = (pixel shr 8).toByte()
-            src[i * 3 + 2] = pixel.toByte()
-        }
+        val row = IntArray(width)
 
-        // Horizontal pass first, only over the rows the vertical pass reads.
-        var image = src
-        var imageWidth = width
-        var rowOffset = 0
-        var rows = height
-        if (outWidth != width) {
-            val first = vertical.bounds[0]
-            val last = vertical.bounds[(outHeight - 1) * 2] + vertical.bounds[(outHeight - 1) * 2 + 1]
-            rows = last - first
-            val temp = ByteArray(outWidth * rows * 3)
-            for (y in 0 until rows) {
-                val inRow = (y + first) * width * 3
-                for (x in 0 until outWidth) {
-                    val xmin = horizontal.bounds[x * 2]
-                    val count = horizontal.bounds[x * 2 + 1]
-                    val k = x * horizontal.size
-                    var s0 = 1 shl (PRECISION_BITS - 1)
-                    var s1 = s0
-                    var s2 = s0
-                    for (j in 0 until count) {
-                        val p = inRow + (xmin + j) * 3
-                        val w = horizontal.weights[k + j]
-                        s0 += (src[p].toInt() and 0xFF) * w
-                        s1 += (src[p + 1].toInt() and 0xFF) * w
-                        s2 += (src[p + 2].toInt() and 0xFF) * w
-                    }
-                    val o = (y * outWidth + x) * 3
-                    temp[o] = clip8(s0)
-                    temp[o + 1] = clip8(s1)
-                    temp[o + 2] = clip8(s2)
-                }
-            }
-            image = temp
-            imageWidth = outWidth
-            rowOffset = first
+        // Horizontal pass first, only over the rows the vertical pass reads (as Pillow does).
+        // Without horizontal scaling, the rows are copied unchanged.
+        val first = if (outWidth != width) vertical.bounds[0] else 0
+        val rows = if (outWidth != width) {
+            vertical.bounds[(outHeight - 1) * 2] + vertical.bounds[(outHeight - 1) * 2 + 1] - first
+        } else {
+            height
         }
-        if (outHeight == height && rows == height) return image
+        val image = ByteArray(outWidth * rows * 3)
+        for (y in 0 until rows) {
+            readRow(y + first, row)
+            for (x in 0 until outWidth) {
+                val o = (y * outWidth + x) * 3
+                if (outWidth == width) {
+                    val pixel = row[x]
+                    image[o] = (pixel shr 16).toByte()
+                    image[o + 1] = (pixel shr 8).toByte()
+                    image[o + 2] = pixel.toByte()
+                    continue
+                }
+                val xmin = horizontal.bounds[x * 2]
+                val count = horizontal.bounds[x * 2 + 1]
+                val k = x * horizontal.size
+                var s0 = 1 shl (PRECISION_BITS - 1)
+                var s1 = s0
+                var s2 = s0
+                for (j in 0 until count) {
+                    val pixel = row[xmin + j]
+                    val w = horizontal.weights[k + j]
+                    s0 += ((pixel shr 16) and 0xFF) * w
+                    s1 += ((pixel shr 8) and 0xFF) * w
+                    s2 += (pixel and 0xFF) * w
+                }
+                image[o] = clip8(s0)
+                image[o + 1] = clip8(s1)
+                image[o + 2] = clip8(s2)
+            }
+        }
+        if (outHeight == height) return image
 
         val out = ByteArray(outWidth * outHeight * 3)
         for (y in 0 until outHeight) {
-            val ymin = vertical.bounds[y * 2] - rowOffset
+            val ymin = vertical.bounds[y * 2] - first
             val count = vertical.bounds[y * 2 + 1]
             val k = y * vertical.size
             for (x in 0 until outWidth) {
@@ -89,7 +106,7 @@ internal object ImagePreprocessing {
                 var s1 = s0
                 var s2 = s0
                 for (j in 0 until count) {
-                    val p = ((ymin + j) * imageWidth + x) * 3
+                    val p = ((ymin + j) * outWidth + x) * 3
                     val w = vertical.weights[k + j]
                     s0 += (image[p].toInt() and 0xFF) * w
                     s1 += (image[p + 1].toInt() and 0xFF) * w
