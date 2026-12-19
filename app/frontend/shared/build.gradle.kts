@@ -92,6 +92,9 @@ kotlin {
             implementation(libs.compose.uiTooling)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.tink.android)
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.view)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
