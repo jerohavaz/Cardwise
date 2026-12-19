@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -97,7 +98,7 @@ fun CardTile(
     name: String,
     meta: String,
     price: String,
-    rarity: Rarity,
+    rarity: String?,
     onClick: () -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
@@ -124,7 +125,7 @@ fun CardTile(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            RarityTag(rarity)
+            rarity?.let { RarityTag(it, Modifier.padding(start = 6.dp).widthIn(max = 84.dp)) }
         }
         Text(meta, style = CardwiseTheme.typography.badge.copy(fontWeight = null), color = colors.muted, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -242,9 +243,9 @@ private fun CardsPreview() = PreviewContainer {
         onButtonClick = {},
     )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CardTile("Auralith", "LV-001 · Lumen", "14,80 €", Rarity.Legendary, onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
+        CardTile("Auralith", "LV-001 · Lumen", "14,80 €", "Legendär", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
         CardTile(
-            "Embera", "FR-011 · Feralis", "8,90 €", Rarity.Rare, onClick = {}, onAdd = {}, modifier = Modifier.weight(1f),
+            "Embera", "FR-011 · Feralis", "8,90 €", "Selten", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f),
             artwork = { CardArtwork(Modifier.height(TileArtworkHeight), placeholderColors = ArtworkPalettes.Feuer) },
         )
     }

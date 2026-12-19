@@ -9,6 +9,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cardwise.designsystem.theme.CardwiseColors
 import cardwise.designsystem.theme.CardwiseTheme
@@ -62,12 +63,22 @@ enum class Rarity(val label: StringResource, val tone: BadgeTone) {
 fun RarityTag(
     rarity: Rarity,
     modifier: Modifier = Modifier,
+) = RarityTag(stringResource(rarity.label), modifier, rarity.tone)
+
+/** Small rarity badge with the rarity as the catalog names it; long names are cut off. */
+@Composable
+fun RarityTag(
+    text: String,
+    modifier: Modifier = Modifier,
+    tone: BadgeTone = BadgeTone.Neutral,
 ) {
-    val (container, content) = CardwiseTheme.colors.badgeColors(rarity.tone)
+    val (container, content) = CardwiseTheme.colors.badgeColors(tone)
     Text(
-        text = stringResource(rarity.label),
+        text = text,
         style = CardwiseTheme.typography.badgeSmall,
         color = content,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .background(container, CardwiseTheme.shapes.xs)
             .padding(horizontal = 6.dp, vertical = 4.dp),
