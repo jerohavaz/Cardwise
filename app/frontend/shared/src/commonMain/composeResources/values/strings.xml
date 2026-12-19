@@ -56,7 +56,6 @@
     <string name="auth_error_unknown">Etwas ist schiefgelaufen. Bitte versuch es noch einmal.</string>
 
     <!-- Hauptbereiche (Platzhalter, bis die Bereiche gebaut sind) -->
-    <string name="main_tab_placeholder">Dieser Bereich kommt bald.</string>
 
     <!-- Sammlung -->
     <string name="collection_eyebrow">Cardwise / Sammlung</string>
@@ -70,6 +69,8 @@
     <string name="collection_filter_rarity_empty">Keine Seltenheit gefunden</string>
     <string name="collection_filter_all_rarities">Alle Seltenheiten</string>
     <string name="collection_filter_active_rarity">%1$s ✕</string>
+    <string name="collection_filter_sort_title">Filter &amp; Sortierung</string>
+    <string name="collection_filter_sort">Sortieren</string>
     <string name="collection_filter_apply">Filter übernehmen</string>
     <string name="collection_filter_reset">Alle Filter zurücksetzen</string>
     <string name="collection_empty_title">Noch keine passenden Karten</string>
@@ -126,6 +127,21 @@
     <string name="manual_empty_title">Keine Karte gefunden</string>
     <string name="manual_empty_message">Versuche eine andere Suche.</string>
     <string name="manual_search_failed">Suche fehlgeschlagen</string>
+
+    <!-- Pokédex -->
+    <string name="pokedex_eyebrow">Cardwise / Pokédex</string>
+    <string name="pokedex_subtitle">Entdecke neue Karten und Sets.</string>
+    <string name="pokedex_all_cards">Alle Karten</string>
+    <string name="pokedex_count">%1$d Ergebnisse</string>
+    <string name="pokedex_count_more">%1$d+ Ergebnisse</string>
+    <string name="pokedex_search_placeholder">Name, Set oder Nummer</string>
+    <string name="pokedex_empty_title">Keine Karten gefunden</string>
+    <string name="pokedex_empty_message">Passe deine Suche oder die Filter an.</string>
+    <string name="pokedex_error_title">Karten nicht geladen</string>
+    <string name="sort_newest">Neueste</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_price_asc">Preis ↑</string>
+    <string name="sort_price_desc">Preis ↓</string>
 
     <!-- Kartendetails -->
     <string name="details_title">Kartendetails</string>
