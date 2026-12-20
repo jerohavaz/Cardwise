@@ -3,13 +3,11 @@ package cardwise.collection
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -20,13 +18,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import cardwise.ApiBaseUrl
 import cardwise.api.generated.models.EntryBody
-import cardwise.designsystem.components.BottomSheet
+import cardwise.card.CardThumbnail
+import cardwise.card.FilterSheet
+import cardwise.card.cardMeta
 import cardwise.designsystem.components.ButtonVariant
-import cardwise.designsystem.components.CardArtwork
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.CardwiseIconButton
 import cardwise.designsystem.components.Chip
@@ -50,10 +47,6 @@ import cardwise.shared.generated.resources.collection_error_title
 import cardwise.shared.generated.resources.collection_eyebrow
 import cardwise.shared.generated.resources.collection_filter_active_rarity
 import cardwise.shared.generated.resources.collection_filter_all
-import cardwise.shared.generated.resources.collection_filter_apply
-import cardwise.shared.generated.resources.collection_filter_rarity
-import cardwise.shared.generated.resources.collection_filter_reset
-import cardwise.shared.generated.resources.collection_filter_title
 import cardwise.shared.generated.resources.collection_manual
 import cardwise.shared.generated.resources.collection_my_cards
 import cardwise.shared.generated.resources.collection_remove_confirm
@@ -69,16 +62,12 @@ import cardwise.shared.generated.resources.collection_subtitle
 import cardwise.shared.generated.resources.collection_unsaved_quantity
 import cardwise.shared.generated.resources.collection_unsaved_removal
 import cardwise.shared.generated.resources.nav_collection
-import cardwise.shared.generated.resources.variant_holo
-import cardwise.shared.generated.resources.variant_normal
-import cardwise.shared.generated.resources.variant_reverse
-import coil3.compose.AsyncImage
 import kotlin.math.roundToLong
 import org.jetbrains.compose.resources.stringResource
 
 /** The collection tab: the user's cards with search, filters, quantities and removal. */
 @Composable
-fun CollectionScreen(viewModel: CollectionViewModel, onScan: () -> Unit) {
+fun CollectionScreen(viewModel: CollectionViewModel, onScan: () -> Unit, onManualAdd: () -> Unit) {
     val state = viewModel.state
     var showFilter by remember { mutableStateOf(false) }
 
@@ -123,10 +112,9 @@ fun CollectionScreen(viewModel: CollectionViewModel, onScan: () -> Unit) {
                     icon = CardwiseIcon.Camera,
                     modifier = Modifier.weight(2f),
                 )
-                // Manual add follows with #33.
                 CardwiseButton(
                     text = stringResource(Res.string.collection_manual),
-                    onClick = {},
+                    onClick = onManualAdd,
                     variant = ButtonVariant.Soft,
                     icon = CardwiseIcon.Plus,
                     modifier = Modifier.weight(1f),
@@ -239,33 +227,17 @@ private fun EntryRow(
     onRetry: () -> Unit,
 ) {
     val card = entry.card
-    val imagePath = card.imageLow
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CollectionItemRow(
             name = card.data.name,
-            meta = "${card.data.set.name} · ${card.data.localId} · ${variantLabel(entry.variant.type)}",
+            meta = cardMeta(card, entry.variant),
             // A missing price is shown as "–", never as 0 €.
             price = entry.variant.pricing?.cardmarket?.trend?.let(::formatEuro) ?: "–",
             quantity = entry.quantity,
             onQuantityChange = onQuantityChange,
             onRemove = onRemove,
             onClick = {},
-            artwork = {
-                CardArtwork(
-                    modifier = Modifier.width(56.dp),
-                    cornerRadius = 4.dp,
-                    image = if (imagePath == null) null else {
-                        {
-                            AsyncImage(
-                                model = ApiBaseUrl.trimEnd('/') + imagePath,
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-                        }
-                    },
-                )
-            },
+            artwork = { CardThumbnail(card) },
         )
         if (unsaved != null) {
             Text(
@@ -280,51 +252,6 @@ private fun EntryRow(
             )
         }
     }
-}
-
-/** Rarity filter; the type filter is the chip row on the screen. */
-@Composable
-private fun FilterSheet(
-    rarities: List<String>,
-    selected: String?,
-    onApply: (String?) -> Unit,
-    onReset: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var rarity by remember { mutableStateOf(selected) }
-    BottomSheet(title = stringResource(Res.string.collection_filter_title), onDismiss = onDismiss) {
-        Text(
-            stringResource(Res.string.collection_filter_rarity),
-            style = CardwiseTheme.typography.labelStrong,
-            color = CardwiseTheme.colors.text,
-            modifier = Modifier.padding(top = 18.dp, bottom = 10.dp),
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Chip(stringResource(Res.string.collection_filter_all), selected = rarity == null, onClick = { rarity = null })
-            rarities.forEach { option ->
-                Chip(option, selected = rarity == option, onClick = { rarity = option })
-            }
-        }
-        CardwiseButton(
-            text = stringResource(Res.string.collection_filter_apply),
-            onClick = { onApply(rarity) },
-            modifier = Modifier.fillMaxWidth().padding(top = 22.dp),
-        )
-        CardwiseButton(
-            text = stringResource(Res.string.collection_filter_reset),
-            onClick = onReset,
-            variant = ButtonVariant.Neutral,
-            modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
-        )
-    }
-}
-
-@Composable
-private fun variantLabel(type: String): String = when (type) {
-    "normal" -> stringResource(Res.string.variant_normal)
-    "holo" -> stringResource(Res.string.variant_holo)
-    "reverse" -> stringResource(Res.string.variant_reverse)
-    else -> type
 }
 
 /** 14.8 → "14,80 €" */
