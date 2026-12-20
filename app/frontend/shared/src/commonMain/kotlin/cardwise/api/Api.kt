@@ -74,9 +74,10 @@ class Api(baseUrl: String, private val store: TokenStore) {
         }
     }
 
-    /** Returns the user's collection entries, at most 100 (the backend's page limit). */
-    suspend fun listCollection(query: String, type: String?, rarity: String?): List<EntryBody> =
-        collection.listCollection(q = query.ifBlank { null }, limit = 100, type = type, rarity = rarity).body()
+    /** Returns one page of the user's collection entries: at most [limit] (backend maximum 100) from [offset] on. */
+    suspend fun listCollection(query: String, type: String?, rarity: String?, offset: Int, limit: Int): List<EntryBody> =
+        collection.listCollection(q = query.ifBlank { null }, limit = limit, type = type, rarity = rarity, offset = offset)
+            .body()
 
     /**
      * Searches the catalog by card name, set name or card number, optionally filtered and sorted.

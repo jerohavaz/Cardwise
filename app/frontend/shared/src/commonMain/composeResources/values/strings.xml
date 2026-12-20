@@ -62,6 +62,7 @@
     <string name="collection_subtitle">Alles, was dir gehört. An einem Ort.</string>
     <string name="collection_my_cards">Meine Karten</string>
     <string name="collection_count">%1$d verschiedene</string>
+    <string name="collection_count_more">%1$d+ verschiedene</string>
     <string name="collection_search_placeholder">Deine Karten durchsuchen</string>
     <string name="collection_filter_all">✦ Alle</string>
     <string name="collection_filter_rarity">Seltenheit</string>
