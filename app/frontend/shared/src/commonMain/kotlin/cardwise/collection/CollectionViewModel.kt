@@ -12,6 +12,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Entries per request; more are loaded while scrolling. */
+private const val PageSize = 30
+
 data class CollectionUiState(
     val entries: List<EntryBody> = emptyList(),
     val types: List<String> = emptyList(),
@@ -24,6 +27,11 @@ data class CollectionUiState(
     val isLoading: Boolean = true,
     /** The list could not be loaded; the screen offers a retry. */
     val loadFailed: Boolean = false,
+    /** All entries for the current search are loaded. */
+    val endReached: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    /** The next page could not be loaded; the end of the list offers a retry. */
+    val moreFailed: Boolean = false,
     /** Changes the server did not confirm, by entry id: the wanted quantity, or 0 to remove the entry. */
     val unsaved: Map<String, Int> = emptyMap(),
     /** Entry whose removal waits for the user's confirmation. */
@@ -42,6 +50,7 @@ class CollectionViewModel(private val api: Api) : ViewModel() {
     /** Entries with a change on its way to the server; further taps on them are ignored. */
     private val saving = mutableSetOf<String>()
     private var loading: Job? = null
+    private var loadingMore: Job? = null
 
     fun onQueryChange(value: String) {
         state = state.copy(query = value)
@@ -64,17 +73,20 @@ class CollectionViewModel(private val api: Api) : ViewModel() {
         load()
     }
 
-    /** Loads the entries and the filter options. A newer call cancels an older one. */
+    /** Loads the first page of entries and the filter options. A newer call cancels an older one. */
     fun load(delayMillis: Long = 0) {
         loading?.cancel()
+        loadingMore?.cancel()
+        // Set right away, so no older page is added while the new search waits.
+        state = state.copy(isLoading = true, loadFailed = false, isLoadingMore = false, moreFailed = false)
         loading = viewModelScope.launch {
             delay(delayMillis)
-            state = state.copy(isLoading = true, loadFailed = false)
             try {
-                val entries = api.listCollection(state.query, state.type, state.rarity)
+                val entries = api.listCollection(state.query, state.type, state.rarity, offset = 0, limit = PageSize)
                 val filters = api.collectionFilters()
                 state = state.copy(
                     entries = entries,
+                    endReached = entries.size < PageSize,
                     types = filters.types.orEmpty(),
                     rarities = filters.rarities.orEmpty(),
                     isLoading = false,
@@ -83,6 +95,28 @@ class CollectionViewModel(private val api: Api) : ViewModel() {
                 throw e
             } catch (_: Exception) {
                 state = state.copy(isLoading = false, loadFailed = true)
+            }
+        }
+    }
+
+    /** Loads the next page while scrolling; also retries after an error. */
+    fun loadMore() {
+        if (state.isLoading || state.isLoadingMore || state.endReached) return
+        state = state.copy(isLoadingMore = true, moreFailed = false)
+        loadingMore = viewModelScope.launch {
+            try {
+                // Removed entries left the server's list too, so the loaded count is the right offset.
+                val page = api.listCollection(state.query, state.type, state.rarity, offset = state.entries.size, limit = PageSize)
+                val known = state.entries.map { it.id }.toSet()
+                state = state.copy(
+                    entries = state.entries + page.filter { it.id !in known },
+                    endReached = page.size < PageSize,
+                    isLoadingMore = false,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                state = state.copy(isLoadingMore = false, moreFailed = true)
             }
         }
     }
