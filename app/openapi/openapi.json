@@ -132,6 +132,7 @@
       },
       "CardPricing": {
         "additionalProperties": false,
+        "nullable": true,
         "properties": {
           "cardmarket": {
             "$ref": "#/components/schemas/CardmarketPrice"
@@ -265,6 +266,7 @@
       },
       "CardmarketReference": {
         "additionalProperties": false,
+        "nullable": true,
         "properties": {
           "currency": {
             "enum": [

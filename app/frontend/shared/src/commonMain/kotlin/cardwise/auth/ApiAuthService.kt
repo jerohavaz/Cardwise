@@ -10,12 +10,10 @@ import kotlinx.io.IOException
  * Connects the sign-in screens to the backend through the [Api] client
  * and turns its HTTP errors into [AuthError]s the screens can show.
  *
- * @param baseUrl backend address ending with "/", e.g. "http://10.0.2.2:8080/"
+ * @param api the app's backend client
  * @param store where the tokens are stored
  */
-class ApiAuthService(baseUrl: String, private val store: TokenStore) : AuthService {
-
-    private val api = Api(baseUrl, store)
+class ApiAuthService(private val api: Api, private val store: TokenStore) : AuthService {
 
     override suspend fun requestCode(email: String): CodeChallenge {
         val challenge = call(

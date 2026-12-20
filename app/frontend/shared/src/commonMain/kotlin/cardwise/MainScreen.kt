@@ -17,6 +17,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cardwise.api.Api
+import cardwise.collection.CollectionScreen
+import cardwise.collection.CollectionViewModel
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.EmptyState
@@ -34,7 +38,7 @@ private val NavBarSpace = 110.dp
 
 /** The app after sign-in: the selected tab with the navigation bar floating above it. */
 @Composable
-fun MainScreen(username: String, onLogout: () -> Unit) {
+fun MainScreen(api: Api, username: String, onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Pokedex) }
     Box(
         Modifier
@@ -47,7 +51,9 @@ fun MainScreen(username: String, onLogout: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             when (tab) {
-                MainTab.Pokedex, MainTab.Collection -> TabPlaceholder(tab)
+                MainTab.Pokedex -> TabPlaceholder(tab)
+                // One view model per user, so a new sign-in never shows the previous user's cards.
+                MainTab.Collection -> CollectionScreen(viewModel(key = "collection-$username") { CollectionViewModel(api) })
                 MainTab.Profile -> ProfileTab(username, onLogout)
             }
         }

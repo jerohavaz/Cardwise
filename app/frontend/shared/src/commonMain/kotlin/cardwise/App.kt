@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
+import cardwise.api.Api
 import cardwise.auth.ApiAuthService
 import cardwise.auth.AuthLoadingScreen
 import cardwise.auth.AuthStep
@@ -25,7 +27,9 @@ import cardwise.designsystem.theme.CardwiseTheme
 @Composable
 fun App(store: TokenStore) {
     CardwiseTheme {
-        val auth = viewModel { AuthViewModel(ApiAuthService(ApiBaseUrl, store)) }
+        // One client for the whole app, so the tokens are refreshed in one place only.
+        val api = remember { Api(ApiBaseUrl, store) }
+        val auth = viewModel { AuthViewModel(ApiAuthService(api, store)) }
         val state = auth.state
         AnimatedContent(
             targetState = state.step,
@@ -37,7 +41,7 @@ fun App(store: TokenStore) {
                 AuthStep.Email -> EmailScreen(state, auth::onEmailChange, auth::submitEmail)
                 AuthStep.Code -> CodeScreen(state, auth::onCodeChange, auth::submitCode, auth::resendCode, auth::changeEmail)
                 AuthStep.Username -> UsernameScreen(state, auth::onUsernameChange, auth::submitUsername)
-                AuthStep.SignedIn -> MainScreen(state.signedInAs.orEmpty(), onLogout = auth::logout)
+                AuthStep.SignedIn -> MainScreen(api, state.signedInAs.orEmpty(), onLogout = auth::logout)
             }
         }
     }
