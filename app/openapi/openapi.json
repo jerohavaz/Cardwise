@@ -863,6 +863,64 @@
         ],
         "type": "object"
       },
+      "Summary": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/Summary.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "cardsWithoutPrice": {
+            "description": "Sum of quantities without a reliable trend price",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "priceSource": {
+            "description": "Market price provider used for valuation",
+            "enum": [
+              "cardmarket"
+            ],
+            "type": "string"
+          },
+          "priceUpdatedAt": {
+            "description": "Latest known upstream update timestamp among counted prices; null if none is known",
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "totalCards": {
+            "description": "Sum of owned quantities",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "totalValueEur": {
+            "description": "Sum of quantities times reliable Cardmarket trend prices in EUR; excludes unpriced cards, zero if none are priced",
+            "format": "double",
+            "minimum": 0,
+            "type": "number"
+          },
+          "uniqueCards": {
+            "description": "Number of owned card variants",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "totalCards",
+          "uniqueCards",
+          "totalValueEur",
+          "cardsWithoutPrice",
+          "priceSource",
+          "priceUpdatedAt"
+        ],
+        "type": "object"
+      },
       "TokensBody": {
         "additionalProperties": false,
         "properties": {
@@ -2206,6 +2264,43 @@
           }
         ],
         "summary": "Get filters for the user's owned printings",
+        "tags": [
+          "Collection"
+        ]
+      }
+    },
+    "/v1/collection/summary": {
+      "get": {
+        "description": "Aggregates all owned printings independently of search, filters and paging. Only reliable variant Cardmarket trend prices contribute to the value.",
+        "operationId": "get-collection-summary",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get summary numbers for the user's whole collection",
         "tags": [
           "Collection"
         ]
