@@ -42,6 +42,15 @@ type Entry struct {
 	Card      card.Card
 }
 
+type Summary struct {
+	TotalCards        int64      `json:"totalCards" minimum:"0" doc:"Sum of owned quantities"`
+	UniqueCards       int64      `json:"uniqueCards" minimum:"0" doc:"Number of owned card variants"`
+	TotalValueEur     float64    `json:"totalValueEur" minimum:"0" doc:"Sum of quantities times reliable Cardmarket trend prices in EUR; excludes unpriced cards, zero if none are priced"`
+	CardsWithoutPrice int64      `json:"cardsWithoutPrice" minimum:"0" doc:"Sum of quantities without a reliable trend price"`
+	PriceSource       string     `json:"priceSource" enum:"cardmarket" doc:"Market price provider used for valuation"`
+	PriceUpdatedAt    *time.Time `json:"priceUpdatedAt" doc:"Latest known upstream update timestamp among counted prices; null if none is known"`
+}
+
 type ListParams struct {
 	Query, CardType, Rarity, Variant, Sort string
 	Limit, Offset                          int32
@@ -85,6 +94,19 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, p ListParams) ([]E
 		entries = append(entries, entry)
 	}
 	return entries, nil
+}
+
+func (s *Service) Summary(ctx context.Context, userID uuid.UUID) (Summary, error) {
+	var summary Summary
+	if userID == uuid.Nil {
+		return summary, ErrInvalidID
+	}
+	raw, err := s.q.GetInventorySummary(ctx, userID)
+	if err != nil {
+		return summary, err
+	}
+	err = json.Unmarshal(raw, &summary)
+	return summary, err
 }
 
 func (s *Service) Filters(ctx context.Context, userID uuid.UUID) (card.Filters, error) {

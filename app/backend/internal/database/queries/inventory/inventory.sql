@@ -40,6 +40,21 @@ ORDER BY
 LIMIT sqlc.arg(page_limit)::integer
 OFFSET sqlc.arg(page_offset)::integer;
 
+-- name: GetInventorySummary :one
+-- Use the same reliable variant trend as collection price sorting.
+SELECT jsonb_build_object(
+    'totalCards', COALESCE(SUM(e.quantity), 0),
+    'uniqueCards', COUNT(*),
+    'totalValueEur', COALESCE(SUM(e.quantity * v.trend), 0),
+    'cardsWithoutPrice', COALESCE(SUM(e.quantity) FILTER (WHERE v.trend IS NULL), 0),
+    'priceSource', 'cardmarket',
+    'priceUpdatedAt', MAX((v.variant #>> '{pricing,cardmarket,updated}')::timestamptz)
+        FILTER (WHERE v.trend IS NOT NULL)
+)::jsonb AS summary
+FROM inventory_entries e
+JOIN catalog_variant_details v ON v.id = e.variant_id
+WHERE e.user_id = sqlc.arg(user_id)::uuid;
+
 -- name: GetInventoryFilters :one
 -- Filter choices reflect the user's actual ownership, including retired printings.
 WITH owned AS (

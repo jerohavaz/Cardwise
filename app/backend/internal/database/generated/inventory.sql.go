@@ -156,6 +156,29 @@ func (q *Queries) GetInventoryFilters(ctx context.Context, userID uuid.UUID) ([]
 	return filters, err
 }
 
+const getInventorySummary = `-- name: GetInventorySummary :one
+SELECT jsonb_build_object(
+    'totalCards', COALESCE(SUM(e.quantity), 0),
+    'uniqueCards', COUNT(*),
+    'totalValueEur', COALESCE(SUM(e.quantity * v.trend), 0),
+    'cardsWithoutPrice', COALESCE(SUM(e.quantity) FILTER (WHERE v.trend IS NULL), 0),
+    'priceSource', 'cardmarket',
+    'priceUpdatedAt', MAX((v.variant #>> '{pricing,cardmarket,updated}')::timestamptz)
+        FILTER (WHERE v.trend IS NOT NULL)
+)::jsonb AS summary
+FROM inventory_entries e
+JOIN catalog_variant_details v ON v.id = e.variant_id
+WHERE e.user_id = $1::uuid
+`
+
+// Use the same reliable variant trend as collection price sorting.
+func (q *Queries) GetInventorySummary(ctx context.Context, userID uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getInventorySummary, userID)
+	var summary []byte
+	err := row.Scan(&summary)
+	return summary, err
+}
+
 const inventoryEntryExists = `-- name: InventoryEntryExists :one
 SELECT EXISTS (
     SELECT 1

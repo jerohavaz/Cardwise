@@ -66,6 +66,28 @@ type (
 
 func Register(h huma.API, svc *inventory.Service, logger *zap.Logger) {
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "get-collection-summary",
+		Method:      http.MethodGet,
+		Path:        "/v1/collection/summary",
+		Summary:     "Get summary numbers for the user's whole collection",
+		Description: "Aggregates all owned printings independently of search, filters and paging. " +
+			"Only reliable variant Cardmarket trend prices contribute to the value.",
+		Tags: []string{"Collection"},
+	}), func(ctx context.Context, in *struct{}) (*struct{ Body inventory.Summary }, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		summary, err := svc.Summary(ctx, userID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &struct{ Body inventory.Summary }{Body: summary}, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
 		OperationID: "get-collection-filters",
 		Method:      http.MethodGet,
 		Path:        "/v1/collection/filters",
