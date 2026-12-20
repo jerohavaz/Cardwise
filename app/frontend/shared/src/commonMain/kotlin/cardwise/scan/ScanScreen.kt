@@ -56,10 +56,9 @@ import cardwise.shared.generated.resources.scan_card_meta
 import cardwise.shared.generated.resources.scan_denied_message
 import cardwise.shared.generated.resources.scan_denied_title
 import cardwise.shared.generated.resources.scan_hint
-import cardwise.shared.generated.resources.scan_manual
 import cardwise.shared.generated.resources.scan_no_match_message
 import cardwise.shared.generated.resources.scan_no_match_title
-import cardwise.shared.generated.resources.scan_read
+import cardwise.shared.generated.resources.scan_partial
 import cardwise.shared.generated.resources.scan_recognition_failed
 import cardwise.shared.generated.resources.scan_recognition_unavailable
 import cardwise.shared.generated.resources.scan_recognizing
@@ -105,6 +104,9 @@ private sealed interface Recognition {
 @Composable
 fun ScanScreen(onBack: () -> Unit) {
     var takePhoto by remember { mutableStateOf<(suspend () -> ImageBitmap)?>(null) }
+    var capturing by remember { mutableStateOf(false) }
+    var capturedViewfinder by remember { mutableStateOf(IntSize.Zero) }
+    var capturedFrame by remember { mutableStateOf(IntSize.Zero) }
     var photo by remember { mutableStateOf<ImageBitmap?>(null) }
     var error by remember { mutableStateOf<CameraError?>(null) }
     var viewfinderSize by remember { mutableStateOf(IntSize.Zero) }
@@ -143,7 +145,7 @@ fun ScanScreen(onBack: () -> Unit) {
         val state = snapshotFlow { scannerState }.first { it != ScannerState.Loading }
         recognition = if (state is ScannerState.Ready) {
             try {
-                val card = withContext(Dispatchers.Default) { shot.cropToFrame(viewfinderSize, frameSize) }
+                val card = withContext(Dispatchers.Default) { shot.cropToFrame(capturedViewfinder, capturedFrame) }
                 Recognition.Done(state.scanner.scan(card))
             } catch (e: CancellationException) {
                 throw e
@@ -174,6 +176,10 @@ fun ScanScreen(onBack: () -> Unit) {
                         text = stringResource(Res.string.scan_capture),
                         onClick = {
                             val take = takePhoto ?: return@CardwiseButton
+                            if (capturing || viewfinderSize == IntSize.Zero) return@CardwiseButton
+                            capturing = true
+                            capturedViewfinder = viewfinderSize
+                            capturedFrame = frameSize
                             scope.launch {
                                 try {
                                     photo = take()
@@ -181,16 +187,19 @@ fun ScanScreen(onBack: () -> Unit) {
                                     throw e
                                 } catch (_: Exception) {
                                     // The preview keeps running, so the user can simply try again.
+                                } finally {
+                                    capturing = false
                                 }
                             }
                         },
                         icon = CardwiseIcon.Camera,
+                        enabled = takePhoto != null && !capturing && viewfinderSize != IntSize.Zero,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
                     CardwiseButton(
                         text = stringResource(Res.string.scan_retry),
-                        onClick = { photo = null },
+                        onClick = { takePhoto = null; recognition = null; photo = null },
                         variant = ButtonVariant.Soft,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -210,13 +219,7 @@ fun ScanScreen(onBack: () -> Unit) {
                 }
             }
         }
-        // Manual search follows with #33.
-        CardwiseButton(
-            text = stringResource(Res.string.scan_manual),
-            onClick = {},
-            variant = ButtonVariant.Neutral,
-            modifier = Modifier.fillMaxWidth(),
-        )
+
     }
 }
 
@@ -238,6 +241,9 @@ private fun RecognitionResult(recognition: Recognition, scannerState: ScannerSta
         is Recognition.Done -> {
             val result = recognition.result
             val scanner = (scannerState as? ScannerState.Ready)?.scanner ?: return
+            if (result.imageError != null || result.textError != null) {
+                InfoBanner(stringResource(Res.string.scan_partial))
+            }
             if (result.suggestions.isEmpty()) {
                 Panel {
                     EmptyState(
@@ -264,12 +270,7 @@ private fun RecognitionResult(recognition: Recognition, scannerState: ScannerSta
                     }
                 }
             }
-            // What the text recognition read, to judge the result while testing.
-            Text(
-                stringResource(Res.string.scan_read, result.ocr.name, result.ocr.number, result.milliseconds),
-                style = CardwiseTheme.typography.caption,
-                color = colors.muted,
-            )
+
         }
     }
 }
