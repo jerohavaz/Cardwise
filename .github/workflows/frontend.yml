@@ -9,11 +9,6 @@ on:
       - "app/openapi/**"
       - ".github/workflows/frontend.yml"
   pull_request:
-    paths:
-      - "app/frontend/**"
-      - "app/backend/**"
-      - "app/openapi/**"
-      - ".github/workflows/frontend.yml"
   workflow_dispatch:
 
 permissions:
@@ -24,9 +19,53 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect frontend changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.paths.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Determine whether validation is needed
+        id: paths
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+
+          # Pushes that pass the workflow path filter and manual runs
+          # always validate. PRs compare the tested merge commit to its base.
+          if [ "$EVENT_NAME" != pull_request ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git diff --quiet --no-renames HEAD^1 HEAD -- app/frontend \
+            app/backend \
+            app/openapi \
+            .github/workflows/frontend.yml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [ "$result" -ne 1 ]; then
+              exit "$result"
+            fi
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+
   checks:
     name: Frontend / ${{ matrix.check }}
-    runs-on: ${{ matrix.runner }}
+    needs: changes
+    if: always()
+    # Keep every required matrix check present; use Linux for no-op checks.
+    runs-on: ${{ needs.changes.outputs.relevant == 'true' && matrix.runner || 'ubuntu-24.04' }}
     timeout-minutes: 45
 
     strategy:
@@ -52,28 +91,48 @@ jobs:
         working-directory: app/frontend
 
     steps:
+      - name: Confirm change detection succeeded
+        working-directory: .
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+        run: |
+          if [ "$CHANGES_RESULT" != success ]; then
+            echo "::error::Change detection did not succeed"
+            exit 1
+          fi
+          case "$RELEVANT" in
+            true) echo "Frontend validation required" ;;
+            false) echo "No relevant changes; validation not needed" ;;
+            *) echo "::error::Invalid change detection result"; exit 1 ;;
+          esac
+
       - uses: actions/checkout@v4
+        if: needs.changes.outputs.relevant == 'true'
 
       - uses: actions/setup-java@v4
+        if: needs.changes.outputs.relevant == 'true'
         with:
           distribution: zulu
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v4
+        if: needs.changes.outputs.relevant == 'true'
 
       - name: Identify Xcode version
-        if: matrix.id == 'ios'
+        if: needs.changes.outputs.relevant == 'true' && matrix.id == 'ios'
         id: xcode
         run: echo "version=$(xcodebuild -version | shasum -a 256 | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 
       - name: Cache Kotlin/Native toolchain
-        if: matrix.id == 'ios'
+        if: needs.changes.outputs.relevant == 'true' && matrix.id == 'ios'
         uses: actions/cache@v4
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.version }}-${{ hashFiles('app/frontend/gradle/libs.versions.toml') }}
 
       - name: Install Android compile SDK
+        if: needs.changes.outputs.relevant == 'true'
         run: |
           sdk=$(sed -n 's/^android-compileSdk = "\([0-9]*\)".*/\1/p' gradle/libs.versions.toml)
           test -n "$sdk"
@@ -88,19 +147,19 @@ jobs:
           chmod +x gradlew
 
       - name: Run Android lint
-        if: matrix.id == 'lint'
+        if: needs.changes.outputs.relevant == 'true' && matrix.id == 'lint'
         # Use the app's configured lint task. Dedicated shared Kotlin
         # and Swift lint require additional project configuration.
         run: ./gradlew :androidApp:lintDebug --stacktrace
 
       - uses: actions/setup-go@v6
-        if: matrix.id != 'lint'
+        if: needs.changes.outputs.relevant == 'true' && matrix.id != 'lint'
         with:
           go-version: "1.27.3"
           cache-dependency-path: app/backend/go.sum
 
       - name: Start PostgreSQL
-        if: matrix.id != 'lint'
+        if: needs.changes.outputs.relevant == 'true' && matrix.id != 'lint'
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
             docker run --rm -d --name cardwise-test-db \
@@ -129,7 +188,7 @@ jobs:
           PGPASSWORD=test-only createdb -h 127.0.0.1 -U cardwise cardwise_test
 
       - name: Build and start backend
-        if: matrix.id != 'lint'
+        if: needs.changes.outputs.relevant == 'true' && matrix.id != 'lint'
         working-directory: app/backend
         env:
           APP_ENV: development
@@ -157,7 +216,7 @@ jobs:
           exit 1
 
       - name: Run integration tests
-        if: matrix.id != 'lint'
+        if: needs.changes.outputs.relevant == 'true' && matrix.id != 'lint'
         env:
           GRADLE_TASK: ${{ matrix.task }}
           CARDWISE_TEST_BACKEND_LOG: ${{ runner.temp }}/cardwise-backend.log
@@ -166,7 +225,7 @@ jobs:
         run: ./gradlew "$GRADLE_TASK" --rerun --max-workers=2 --stacktrace
 
       - name: Upload reports
-        if: always()
+        if: always() && needs.changes.outputs.relevant == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: frontend-${{ matrix.id }}-reports
@@ -178,7 +237,7 @@ jobs:
           retention-days: 7
 
       - name: Stop test services
-        if: always() && matrix.id != 'lint'
+        if: always() && needs.changes.outputs.relevant == 'true' && matrix.id != 'lint'
         run: |
           if [ -f "$RUNNER_TEMP/cardwise-backend.pid" ]; then
             kill "$(cat "$RUNNER_TEMP/cardwise-backend.pid")" 2>/dev/null || true
