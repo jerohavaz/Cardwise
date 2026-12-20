@@ -81,6 +81,10 @@ class Api(baseUrl: String, private val store: TokenStore) {
     suspend fun searchCatalog(query: String, type: String?, rarity: String?): List<CardResponse> =
         catalog.searchCatalog(q = query.ifBlank { null }, limit = CatalogPageSize, type = type, rarity = rarity).body()
 
+    /** Returns one catalog card with its variants and prices. */
+    suspend fun card(id: String): CardResponse =
+        catalog.getCatalogCard(id).body()
+
     /** Returns the types and rarities found in the catalog. */
     suspend fun catalogFilters(): Filters =
         catalog.getCatalogFilters().body()

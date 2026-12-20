@@ -37,15 +37,25 @@ fun CardThumbnail(card: CardResponse) {
     )
 }
 
-/** "Set · Nr. · Variante", e.g. "Obsidianflammen · 125 · Holo". */
+/** "Set · Nr. · Variante", e.g. "Obsidianflammen · 125 · Reverse · Pokéball". */
 @Composable
 fun cardMeta(card: CardResponse, variant: Variant): String =
-    "${card.data.set.name} · ${card.data.localId} · ${variantLabel(variant.type)}"
+    "${card.data.set.name} · ${card.data.localId} · ${variantName(variant)}"
 
+/**
+ * The variant's type followed by what sets it apart from the other variants of the card,
+ * e.g. "Reverse · Pokéball" or "Normal · 1. Auflage". The backend sends these extras already named.
+ */
 @Composable
-private fun variantLabel(type: String): String = when (type) {
-    "normal" -> stringResource(Res.string.variant_normal)
-    "holo" -> stringResource(Res.string.variant_holo)
-    "reverse" -> stringResource(Res.string.variant_reverse)
-    else -> type
+fun variantName(variant: Variant): String {
+    val type = when (variant.type) {
+        "normal" -> stringResource(Res.string.variant_normal)
+        "holo" -> stringResource(Res.string.variant_holo)
+        "reverse" -> stringResource(Res.string.variant_reverse)
+        else -> variant.type.replaceFirstChar { it.uppercase() }
+    }
+    // Every card comes in the standard size, so only other sizes (Jumbo) are worth showing.
+    val size = variant.propertySize?.takeIf { it != "Standard" }
+    val extras = listOfNotNull(variant.subtype, variant.foil, size) + variant.stamps.orEmpty()
+    return (listOf(type) + extras.filter { it.isNotBlank() }).joinToString(" · ")
 }
