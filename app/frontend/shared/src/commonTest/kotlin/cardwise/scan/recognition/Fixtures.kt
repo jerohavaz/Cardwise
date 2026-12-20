@@ -12,7 +12,7 @@ internal expect fun readModuleFile(path: String): ByteArray
  */
 internal object Fixtures {
     private const val FIXTURES = "src/commonTest/resources/scanner"
-    private const val BUNDLE = "src/commonMain/composeResources/files/scanner"
+    private const val BUNDLE = "build/generated/scannerResources/commonMain/files/scanner"
 
     fun json(name: String): JsonElement = Json.parseToJsonElement(readModuleFile("$FIXTURES/$name").decodeToString())
 

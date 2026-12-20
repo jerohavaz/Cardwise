@@ -1,9 +1,0 @@
-{
-  "weights": {
-    "visual": 1.0,
-    "ocr_name": 0.9,
-    "ocr_number": 0.7,
-    "ocr_fraction": 0.3,
-    "version": 1
-  }
-}
