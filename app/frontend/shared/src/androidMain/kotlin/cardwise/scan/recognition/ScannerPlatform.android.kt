@@ -28,7 +28,7 @@ private const val MODEL = "files/scanner/card_encoder.onnx"
 private const val ASSET_PREFIX = "file:///android_asset/"
 
 @Composable
-actual fun rememberScannerPlatform(): ScannerPlatform {
+internal actual fun rememberScannerPlatform(): ScannerPlatform {
     val context = LocalContext.current.applicationContext
     val platform = remember(context) { AndroidScannerPlatform(context) }
     DisposableEffect(platform) { onDispose { platform.close() } }
@@ -39,8 +39,8 @@ actual fun rememberScannerPlatform(): ScannerPlatform {
 internal class AndroidScannerPlatform(private val context: Context) : ScannerPlatform, AutoCloseable {
     private val textRecognizer: TextRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
 
-    override suspend fun openEncoder(): CardEncoder = withContext(Dispatchers.IO) {
-        OnnxCardEncoder(modelFile(context))
+    override suspend fun openEncoder(spec: PreprocessSpec): CardEncoder = withContext(Dispatchers.IO) {
+        OnnxCardEncoder(modelFile(context), spec)
     }
 
     override suspend fun readText(image: ImageBitmap): List<OcrLine> {
@@ -68,7 +68,7 @@ internal class AndroidScannerPlatform(private val context: Context) : ScannerPla
     override fun close() = textRecognizer.close()
 }
 
-private class OnnxCardEncoder(model: File) : CardEncoder {
+private class OnnxCardEncoder(model: File, private val spec: PreprocessSpec) : CardEncoder {
     private val environment = run {
         // ONNX Runtime sends usage telemetry to Microsoft unless this is set before it starts.
         Os.setenv("ORT_DISABLE_TELEMETRY", "1", true)
@@ -77,11 +77,11 @@ private class OnnxCardEncoder(model: File) : CardEncoder {
     private val session: OrtSession = environment.createSession(model.absolutePath)
 
     override fun encode(pixelValues: FloatArray): FloatArray {
-        val shape = longArrayOf(1, 3, ImagePreprocessing.SIZE.toLong(), ImagePreprocessing.SIZE.toLong())
+        val shape = spec.inputShape.map { it.toLong() }.toLongArray()
         OnnxTensor.createTensor(environment, FloatBuffer.wrap(pixelValues), shape).use { input ->
-            session.run(mapOf("pixel_values" to input)).use { output ->
+            session.run(mapOf(spec.inputName to input)).use { output ->
                 @Suppress("UNCHECKED_CAST")
-                return (output.get("embedding").get().value as Array<FloatArray>)[0]
+                return (output.get(spec.outputName).get().value as Array<FloatArray>)[0]
             }
         }
     }

@@ -71,6 +71,8 @@ import cardwise.shared.generated.resources.scan_unavailable_title
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -123,7 +125,11 @@ fun ScanScreen(onBack: () -> Unit) {
             null
         }
         value = if (scanner != null) ScannerState.Ready(scanner) else ScannerState.Unavailable
-        awaitDispose { scanner?.close() }
+        try {
+            awaitCancellation()
+        } finally {
+            withContext(NonCancellable) { scanner?.close() }
+        }
     }
 
     // A new photo starts a new recognition; "scan again" cancels it.

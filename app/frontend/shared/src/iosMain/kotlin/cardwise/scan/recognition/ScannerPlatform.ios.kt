@@ -58,17 +58,17 @@ import platform.Vision.VNRequestTextRecognitionLevelAccurate
 private const val MODEL = "files/scanner/card_encoder.mlpackage"
 
 @Composable
-actual fun rememberScannerPlatform(): ScannerPlatform = remember { IosScannerPlatform() }
+internal actual fun rememberScannerPlatform(): ScannerPlatform = remember { IosScannerPlatform() }
 
 /**
  * Core ML for the image encoder and Vision for the text, both part of iOS. The Core ML model is
  * converted from the same checkpoint as the ONNX model on Android and gives the same embeddings.
  */
 internal class IosScannerPlatform(private val modelPackage: suspend () -> NSURL = ::bundledModel) : ScannerPlatform {
-    override suspend fun openEncoder(): CardEncoder = withContext(Dispatchers.Default) {
+    override suspend fun openEncoder(spec: PreprocessSpec): CardEncoder = withContext(Dispatchers.Default) {
         val configuration = MLModelConfiguration().apply { computeUnits = MLComputeUnitsAll }
         val model = orThrow { MLModel.modelWithContentsOfURL(compiledModel(modelPackage()), configuration, it) }
-        CoreMlCardEncoder(model)
+        CoreMlCardEncoder(model, spec)
     }
 
     override suspend fun readText(image: ImageBitmap): List<OcrLine> = withContext(Dispatchers.Default) {
@@ -76,13 +76,13 @@ internal class IosScannerPlatform(private val modelPackage: suspend () -> NSURL 
     }
 }
 
-private class CoreMlCardEncoder(private val model: MLModel) : CardEncoder {
+private class CoreMlCardEncoder(private val model: MLModel, private val spec: PreprocessSpec) : CardEncoder {
     override fun encode(pixelValues: FloatArray): FloatArray = pixelValues.usePinned { pinned ->
-        val size = ImagePreprocessing.SIZE
+        val size = spec.size
         val input = orThrow {
             MLMultiArray.create(
                 dataPointer = pinned.addressOf(0),
-                shape = listOf(1, 3, size, size).map { NSNumber(int = it) },
+                shape = spec.inputShape.map { NSNumber(int = it) },
                 dataType = MLMultiArrayDataTypeFloat32,
                 strides = listOf(3 * size * size, size * size, size, 1).map { NSNumber(int = it) },
                 deallocator = null,
@@ -90,10 +90,10 @@ private class CoreMlCardEncoder(private val model: MLModel) : CardEncoder {
             )
         }
         val features = orThrow {
-            MLDictionaryFeatureProvider(mapOf<Any?, Any>("pixel_values" to MLFeatureValue.featureValueWithMultiArray(input)), it)
+            MLDictionaryFeatureProvider(mapOf<Any?, Any>(spec.inputName to MLFeatureValue.featureValueWithMultiArray(input)), it)
         }
         val output = orThrow { model.predictionFromFeatures(features, it) }
-        val embedding = output.featureValueForName("embedding")?.multiArrayValue ?: error("The model returned no embedding")
+        val embedding = output.featureValueForName(spec.outputName)?.multiArrayValue ?: error("The model returned no embedding")
         FloatArray(embedding.count.toInt()) { i -> embedding.objectAtIndexedSubscript(i.toLong()).floatValue }
     }
 

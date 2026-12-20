@@ -1,21 +1,17 @@
 package cardwise.scan.recognition
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
-
 // Port of retrieve() in CardHubAI cardscan/evaluation.py for a single query.
 
 /** Reference-art embeddings (fp16, L2-normalized), searched by cosine similarity. */
-internal class VisualIndex(private val ids: List<String>, private val embeddings: FloatArray, val dimension: Int = 384) {
+internal class VisualIndex(private val ids: List<String>, private val embeddings: FloatArray, val dimension: Int) {
     init {
-        require(embeddings.size == ids.size * dimension) { "Embedding count does not match reference IDs" }
+        require(dimension > 0 && embeddings.size.toLong() == ids.size.toLong() * dimension) { "Embedding count does not match reference IDs" }
     }
 
     /** Best [k] references for an L2-normalized [query], highest similarity first. */
-    fun search(query: FloatArray, k: Int = 20): List<VisualMatch> {
+    fun search(query: FloatArray, k: Int): List<VisualMatch> {
         require(query.size == dimension) { "Query has ${query.size} values, expected $dimension" }
+        require(k > 0 && query.all { it.isFinite() })
         val count = minOf(k, ids.size)
         val scores = FloatArray(ids.size)
         for (row in ids.indices) {
@@ -39,12 +35,11 @@ internal class VisualIndex(private val ids: List<String>, private val embeddings
 
     companion object {
         /** Reads `cards.json` (reference order) and `card_embeddings.f16le` from the scanner bundle. */
-        fun parse(cardsJson: String, embeddings: ByteArray, dimension: Int = 384): VisualIndex {
-            val ids = Json.parseToJsonElement(cardsJson).jsonArray.map { it.jsonObject.getValue("id").jsonPrimitive.content }
-            require(embeddings.size % 2 == 0) { "Truncated fp16 embeddings" }
+        fun decode(ids: List<String>, embeddings: ByteArray, dimension: Int): VisualIndex {
+            require(embeddings.size.toLong() == ids.size.toLong() * dimension * 2) { "Invalid fp16 index length" }
             val values = FloatArray(embeddings.size / 2) { i ->
                 val bits = (embeddings[2 * i].toInt() and 0xFF) or ((embeddings[2 * i + 1].toInt() and 0xFF) shl 8)
-                halfToFloat(bits)
+                halfToFloat(bits).also { require(it.isFinite()) { "Invalid reference embedding" } }
             }
             return VisualIndex(ids, values, dimension)
         }

@@ -7,25 +7,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlin.time.TimeSource
 
-/** The image encoder (ONNX model), run on the device. */
-interface CardEncoder : AutoCloseable {
-    /** Embedding [384] (L2-normalized) for the encoder input `pixel_values` [1, 3, 224, 224]. */
+/** The platform image encoder, run on the device. */
+internal interface CardEncoder : AutoCloseable {
+    /** L2-normalized embedding for the model input defined by preprocess.json. */
     fun encode(pixelValues: FloatArray): FloatArray
 }
 
 /** Device-specific parts of the scanner. */
-interface ScannerPlatform {
-    /** Loads the image encoder. Slow (the model has 90 MB), call it once. */
-    suspend fun openEncoder(): CardEncoder
+internal interface ScannerPlatform {
+    /** Loads the image encoder for the exported tensor contract. */
+    suspend fun openEncoder(spec: PreprocessSpec): CardEncoder
 
     /** Text lines with their positions relative to [image]. */
     suspend fun readText(image: ImageBitmap): List<OcrLine>
 }
 
 @Composable
-expect fun rememberScannerPlatform(): ScannerPlatform
+internal expect fun rememberScannerPlatform(): ScannerPlatform
 
 /** Suggestions for one photo, plus what was read, for display and debugging. */
 data class ScanResult(
@@ -42,50 +48,63 @@ data class ScanResult(
  * The whole recognition for a photo of a card: image encoder and OCR on the device,
  * matching and scoring in shared code. The photo should show only the card.
  */
-class CardScanner private constructor(
+internal class CardScanner private constructor(
     val recognizer: CardRecognizer,
-    private val encoder: CardEncoder,
+    private val encoder: CardEncoder?,
+    private val spec: PreprocessSpec,
+    private val openError: Throwable?,
     private val platform: ScannerPlatform,
-) : AutoCloseable {
-    suspend fun scan(photo: ImageBitmap): ScanResult = coroutineScope {
-        val start = TimeSource.Monotonic.markNow()
-        val embedding = async(Dispatchers.Default) {
-            // The image and text are independent signals: one failing must not block the other.
-            catching { encoder.encode(encoderInput(photo)) }
+) {
+    private val lock = Mutex()
+    private var closed = false
+    suspend fun scan(photo: ImageBitmap): ScanResult = lock.withLock {
+        check(!closed)
+        coroutineScope {
+            val start = TimeSource.Monotonic.markNow()
+            val embedding = async(Dispatchers.Default) {
+                // The image and text are independent signals: one failing must not block the other.
+                catching {
+                    val model = encoder ?: throw checkNotNull(openError)
+                    model.encode(encoderInput(photo, spec)).also {
+                        require(it.size == spec.dimensions && it.all { value -> value.isFinite() })
+                        require(it.any { value -> value != 0f })
+                    }
+                }
+            }
+            val lines = catching { platform.readText(photo) }
+            val ocr = extractFields(lines.getOrNull().orEmpty())
+            val vector = embedding.await()
+            val suggestions = withContext(Dispatchers.Default) { recognizer.suggest(vector.getOrNull(), ocr) }
+            if (vector.isFailure && lines.isFailure) throw IllegalStateException("Both scanner signals failed", vector.exceptionOrNull())
+            ScanResult(
+                suggestions = suggestions,
+                ocr = ocr,
+                milliseconds = start.elapsedNow().inWholeMilliseconds,
+                imageError = vector.exceptionOrNull(),
+                textError = lines.exceptionOrNull(),
+            )
         }
-        val lines = catching { platform.readText(photo) }
-        val ocr = extractFields(lines.getOrNull().orEmpty())
-        val vector = embedding.await()
-        val suggestions = withContext(Dispatchers.Default) { recognizer.suggest(vector.getOrNull(), ocr) }
-        ScanResult(
-            suggestions = suggestions,
-            ocr = ocr,
-            milliseconds = start.elapsedNow().inWholeMilliseconds,
-            imageError = vector.exceptionOrNull(),
-            textError = lines.exceptionOrNull(),
-        )
     }
 
-    override fun close() = encoder.close()
+    suspend fun close() = lock.withLock {
+        if (!closed) {
+            closed = true
+            encoder?.close()
+        }
+    }
 
     companion object {
-        /** Loads the scanner data and the image encoder (a few seconds, the first time longer). */
-        suspend fun open(platform: ScannerPlatform): CardScanner = coroutineScope {
-            val recognizer = async { CardRecognizer.load() }
-            val encoder = platform.openEncoder()
+        suspend fun open(platform: ScannerPlatform): CardScanner {
+            val bundle = withContext(Dispatchers.IO) { ScannerBundle.load() }
+            val model = withContext(NonCancellable) { catching { platform.openEncoder(bundle.preprocess) } }
             try {
-                CardScanner(recognizer.await(), encoder, platform)
-            } catch (failure: Throwable) {
-                encoder.close()
-                throw failure
+                currentCoroutineContext().ensureActive()
+                return CardScanner(bundle.recognizer, model.getOrNull(), bundle.preprocess, model.exceptionOrNull(), platform)
+            } catch (cancelled: CancellationException) {
+                model.getOrNull()?.close()
+                throw cancelled
             }
         }
-
-        /** Encoder input for a photo, read row by row so large photos fit in memory. */
-        fun encoderInput(photo: ImageBitmap): FloatArray =
-            ImagePreprocessing.encoderInput(photo.width, photo.height) { y, row ->
-                photo.readPixels(row, startX = 0, startY = y, width = photo.width, height = 1)
-            }
     }
 }
 

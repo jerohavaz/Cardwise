@@ -1,15 +1,10 @@
 package cardwise.scan.recognition
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
-// Port of Catalogue in CardHubAI cardscan/hybrid_core.py.
-
-internal data class CatalogueCard(val cardId: String, val name: String, val number: String, val setId: String)
+@Serializable
+internal data class CatalogueCard(@SerialName("id") val cardId: String, val name: String, val number: String, @SerialName("set_id") val setId: String)
 
 /** Name and collector number read from the card. [setId] is only set if read reliably. */
 data class OcrText(
@@ -33,6 +28,7 @@ internal class Catalogue(cards: List<CatalogueCard>, setOfficialCounts: Map<Stri
     private val namesByBigram = HashMap<String, MutableSet<String>>()
 
     init {
+        require(cards.all { it.cardId.isNotBlank() && it.setId.isNotBlank() })
         require(this.cards.size == cards.size) { "Duplicate catalogue IDs" }
         for (card in cards) {
             val key = normalizedNumber(card.number)
@@ -48,7 +44,7 @@ internal class Catalogue(cards: List<CatalogueCard>, setOfficialCounts: Map<Stri
 
     /** Shortlists names by shared letter pairs, so only few names need the expensive comparison. */
     private fun candidateNames(observed: String, maxNames: Int = 160): List<String> {
-        val words = PyText.split(observed).take(14)
+        val words = observed.split(" ").take(14)
         val spans = HashSet<String>()
         for (width in 1..minOf(5, words.size)) {
             for (i in 0..words.size - width) spans.add(words.subList(i, i + width).joinToString(" "))
@@ -77,9 +73,9 @@ internal class Catalogue(cards: List<CatalogueCard>, setOfficialCounts: Map<Stri
         // Malformed fractions must not silently degrade into bare local IDs.
         val denominator = collectorDenominator(ocr.number)
         if ('/' in ocr.number && denominator == null) number = ""
-        val setId = casefold(ocr.setId)
+        val setId = ocr.setId.lowercase()
 
-        fun allowed(card: CatalogueCard) = setId.isEmpty() || casefold(card.setId) == setId
+        fun allowed(card: CatalogueCard) = setId.isEmpty() || card.setId.lowercase() == setId
 
         val candidates: List<CatalogueCard> = if (number.isNotEmpty()) byNumber[number].orEmpty() else emptyList()
         val matches = ArrayList<OcrMatch>()
@@ -119,37 +115,4 @@ internal class Catalogue(cards: List<CatalogueCard>, setOfficialCounts: Map<Stri
         ).take(limit)
     }
 
-    companion object {
-        /** Reads `tcgdex_catalogue.json` from the scanner bundle. */
-        fun parse(json: String): Catalogue {
-            val payload = Json.parseToJsonElement(json)
-            val root = payload as? JsonObject
-            val entries = root?.get("cards")?.jsonArray ?: payload.jsonArray
-            val cards = entries.map { entry ->
-                val card = entry.jsonObject
-                fun text(vararg keys: String): String? =
-                    keys.firstNotNullOfOrNull { (card[it] as? JsonPrimitive)?.content }
-                val id = text("id", "card_id").orEmpty()
-                CatalogueCard(
-                    cardId = id,
-                    name = text("name").orEmpty(),
-                    number = text("number", "localId").orEmpty(),
-                    setId = text("set_id")?.ifEmpty { null } ?: setIdFromCardId(id),
-                )
-            }
-            val counts = root?.get("set_official_counts")?.jsonObject.orEmpty()
-                .mapNotNull { (set, value) ->
-                    val primitive = value as? JsonPrimitive
-                    primitive?.takeIf { !it.isString }?.intOrNull?.let { set to it }
-                }
-                .toMap()
-            return Catalogue(cards, counts)
-        }
-
-        // Python str.casefold() for set IDs, which are ASCII in practice.
-        private fun casefold(text: String) = text.lowercase().replace("ß", "ss")
-
-        fun setIdFromCardId(cardId: String): String =
-            if ('-' in cardId) cardId.substringBeforeLast('-') else ""
-    }
 }

@@ -1,10 +1,5 @@
 package cardwise.scan.recognition
 
-import cardwise.shared.generated.resources.Res
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.IO
-import kotlinx.coroutines.withContext
-
 /** What the scanner knows about a card without asking the server. */
 data class CardLabel(val name: String, val number: String, val setId: String)
 
@@ -34,17 +29,5 @@ class CardRecognizer internal constructor(
     companion object {
         private const val VISUAL_HITS = 20
         private const val OCR_MATCHES = 30
-        private const val DIRECTORY = "files/scanner"
-
-        /** Loads the scanner bundle from the app resources (about 15 MB, takes a moment). */
-        suspend fun load(): CardRecognizer = withContext(Dispatchers.IO) {
-            val catalogue = Catalogue.parse(Res.readBytes("$DIRECTORY/tcgdex_catalogue.json").decodeToString())
-            val index = VisualIndex.parse(
-                Res.readBytes("$DIRECTORY/cards.json").decodeToString(),
-                Res.readBytes("$DIRECTORY/card_embeddings.f16le"),
-            )
-            val weights = RankingWeights.parse(Res.readBytes("$DIRECTORY/ranking.json").decodeToString())
-            CardRecognizer(catalogue, index, weights)
-        }
     }
 }

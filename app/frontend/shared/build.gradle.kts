@@ -88,6 +88,10 @@ abstract class DownloadScannerArchive : DefaultTask() {
     }
 }
 
+// A complete CardHubAI scanner-export directory can be used without creating release archives.
+val localScannerBundle = providers.gradleProperty("scannerBundleDir").orNull
+    ?.let { rootProject.file(it) }
+
 val scannerVersion = providers
     .gradleProperty("scannerVersion").get()
 
@@ -132,7 +136,7 @@ fun registerScannerResources(
         group = "scanner"
         description = "Prepares scanner resources for $sourceSet"
 
-        dependsOn(downloadTask)
+        if (localScannerBundle == null) dependsOn(downloadTask)
 
         into(
             layout.buildDirectory.dir(
@@ -146,8 +150,26 @@ fun registerScannerResources(
         }
 
         // Include downloaded scanner assets.
-        from(zipTree(archivePath)) {
+        val requiredFiles = when (sourceSet) {
+            "commonMain" -> listOf(
+                "scanner_manifest.json", "index_manifest.json", "preprocess.json", "ranking.json",
+                "cards.json", "tcgdex_catalogue.json", "card_embeddings.f16le",
+                "golden_input.f32le", "golden_embedding.f32le",
+            )
+            "androidMain" -> listOf("card_encoder.onnx")
+            "iosMain" -> listOf("card_encoder.mlpackage")
+            else -> error("Unknown scanner source set: $sourceSet")
+        }
+        from(if (localScannerBundle != null) localScannerBundle else zipTree(archivePath)) {
+            include(requiredFiles.flatMap { listOf(it, "$it/**") })
             into("files/scanner")
+        }
+        doLast {
+            val scanner = destinationDir.resolve("files/scanner")
+            val missing = requiredFiles.filterNot { scanner.resolve(it).exists() }
+            check(missing.isEmpty()) {
+                "Incomplete CardHubAI bundle for $sourceSet: $missing. Use a current scanner export or updated release archives."
+            }
         }
     }
 }
@@ -281,10 +303,6 @@ kotlin {
             instrumentationRunner =
                 "androidx.test.runner.AndroidJUnitRunner"
 
-            // Tests that read fixture files from the host
-            // cannot run on a device.
-            instrumentationRunnerArguments["notAnnotation"] =
-                "cardwise.scan.recognition.HostOnly"
         }
     }
 
@@ -338,31 +356,6 @@ kotlin {
             implementation(libs.androidx.testRunner)
         }
     }
-}
-
-// Android host tests require the downloaded common scanner assets.
-tasks.matching {
-    it.name == "testAndroidHostTest"
-}.configureEach {
-    dependsOn(commonScanner)
-}
-
-// Scanner parity tests read fixture files from the module directory,
-// including on the iOS simulator.
-tasks.withType<
-    org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
->().configureEach {
-    dependsOn(commonScanner)
-
-    environment(
-        "SIMCTL_CHILD_CARDWISE_SHARED_DIR",
-        projectDir.absolutePath
-    )
-
-    environment(
-        "CARDWISE_SHARED_DIR",
-        projectDir.absolutePath
-    )
 }
 
 dependencies {

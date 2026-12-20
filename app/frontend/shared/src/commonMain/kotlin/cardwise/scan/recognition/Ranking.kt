@@ -1,46 +1,28 @@
 package cardwise.scan.recognition
 
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.min
 
 // Port of rank_suggestions in CardHubAI cardscan/hybrid_ranking.py.
 // Scores are ranking signals, not probabilities. Suggestions always need user confirmation.
 
+@Serializable
 internal data class RankingWeights(
-    val visual: Double = 1.0,
-    val ocrName: Double = 0.55,
-    val ocrNumber: Double = 1.4,
-    val ocrFraction: Double = 0.9,
+    val visual: Double,
+    @SerialName("ocr_name") val ocrName: Double,
+    @SerialName("ocr_number") val ocrNumber: Double,
+    @SerialName("ocr_fraction") val ocrFraction: Double,
+    val version: Int,
 ) {
     init {
+        require(version == 1) { "Unsupported ranking version: $version" }
         for (value in listOf(visual, ocrName, ocrNumber, ocrFraction)) {
             require(value.isFinite() && value >= 0) { "Ranking weights must be nonnegative finite numbers" }
         }
     }
 
-    companion object {
-        /** Reads `ranking.json` from the scanner bundle. */
-        fun parse(json: String): RankingWeights {
-            val payload = Json.parseToJsonElement(json).jsonObject
-            val values = payload["weights"] as? JsonObject ?: payload
-            fun weight(key: String, default: Double) =
-                (values[key] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull ?: default
-            val version = (values["version"] as? JsonPrimitive)?.intOrNull ?: 1
-            require(version == 1) { "Unsupported ranking profile version: $version" }
-            return RankingWeights(
-                visual = weight("visual", 1.0),
-                ocrName = weight("ocr_name", 0.55),
-                ocrNumber = weight("ocr_number", 1.4),
-                ocrFraction = weight("ocr_fraction", 0.9),
-            )
-        }
-    }
 }
 
 /** A reference-art hit: cosine similarity, not a probability. */
@@ -65,12 +47,12 @@ internal fun rankSuggestions(
     catalogue: Catalogue,
     visual: List<VisualMatch>,
     ocr: OcrText,
-    ocrMatches: List<OcrMatch>? = null,
-    weights: RankingWeights = RankingWeights(),
-    limit: Int = 20,
+    ocrMatches: List<OcrMatch>,
+    weights: RankingWeights,
+    limit: Int,
 ): List<Suggestion> {
     require(limit >= 1) { "Suggestion limit must be positive" }
-    val matches = ocrMatches ?: catalogue.ocrCandidates(ocr)
+    val matches = ocrMatches
     val items = LinkedHashMap<String, Suggestion>()
     visual.forEachIndexed { i, match ->
         if (match.cardId !in catalogue.cards || match.cardId in items) return@forEachIndexed
