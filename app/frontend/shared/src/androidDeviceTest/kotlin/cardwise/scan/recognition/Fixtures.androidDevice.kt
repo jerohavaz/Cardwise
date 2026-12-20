@@ -3,7 +3,7 @@ package cardwise.scan.recognition
 import cardwise.shared.generated.resources.Res
 import kotlinx.coroutines.runBlocking
 
-private const val BUNDLE = "src/commonMain/composeResources/"
+private const val BUNDLE = "build/generated/scannerResources/commonMain/"
 
 // build.gradle.kts tells the test runner to skip tests with this annotation.
 actual annotation class HostOnly
