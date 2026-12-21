@@ -12,15 +12,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import cardwise.api.generated.models.EntryBody
 import cardwise.api.generated.models.Summary
@@ -41,7 +49,7 @@ import cardwise.designsystem.components.IconButtonVariant
 import cardwise.designsystem.components.ScreenHeader
 import cardwise.designsystem.components.SearchField
 import cardwise.designsystem.components.SectionHeader
-import cardwise.designsystem.components.StatsRow
+import cardwise.designsystem.components.StatCard
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.shared.generated.resources.Res
@@ -72,6 +80,7 @@ import cardwise.shared.generated.resources.collection_without_price
 import cardwise.shared.generated.resources.details_price_source
 import cardwise.shared.generated.resources.details_price_source_dated
 import cardwise.shared.generated.resources.nav_collection
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -244,39 +253,69 @@ fun CollectionScreen(
 
 /**
  * Total cards, unique cards and total value of the whole collection, "–" while unknown.
- * Below: where the prices come from, and how many cards have no price and so are not in the value.
+ * Tapping the value shows where the prices come from and how many cards have no price,
+ * so are not in the value.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SummaryStats(summary: Summary?) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        StatsRow(
-            listOf(
-                (summary?.totalCards?.toString() ?: "–") to stringResource(Res.string.collection_stat_total),
-                (summary?.uniqueCards?.toString() ?: "–") to stringResource(Res.string.collection_stat_unique),
-                (summary?.totalValueEur?.let(::formatEuro) ?: "–") to stringResource(Res.string.collection_stat_value),
-            ),
+    val colors = CardwiseTheme.colors
+    val tooltip = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatCard(
+            value = summary?.totalCards?.toString() ?: "–",
+            label = stringResource(Res.string.collection_stat_total),
+            modifier = Modifier.weight(1f),
         )
-        if (summary != null) {
-            val withoutPrice = summary.cardsWithoutPrice.toInt()
-            SummaryNote(
-                summary.priceUpdatedAt?.let { stringResource(Res.string.details_price_source_dated, formatDate(it)) }
-                    ?: stringResource(Res.string.details_price_source),
-            )
-            if (withoutPrice > 0) {
-                SummaryNote(pluralStringResource(Res.plurals.collection_without_price, withoutPrice, withoutPrice))
+        StatCard(
+            value = summary?.uniqueCards?.toString() ?: "–",
+            label = stringResource(Res.string.collection_stat_unique),
+            modifier = Modifier.weight(1f),
+        )
+        // The tooltip box takes the size of its content, so the share of the row is set around it.
+        Box(Modifier.weight(1f)) {
+            TooltipBox(
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                tooltip = {
+                    if (summary != null) {
+                        PlainTooltip(containerColor = colors.text, contentColor = colors.surface) { ValueInfo(summary) }
+                    }
+                },
+                state = tooltip,
+                // Shown on tap instead of long press.
+                enableUserInput = false,
+            ) {
+                StatCard(
+                    value = summary?.totalValueEur?.let(::formatEuro) ?: "–",
+                    label = stringResource(Res.string.collection_stat_value),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CardwiseTheme.shapes.xl)
+                        .clickable(enabled = summary != null) { scope.launch { tooltip.show() } },
+                )
             }
         }
     }
 }
 
+/** Where the prices come from, and how many cards have no price and so are not in the value. */
 @Composable
-private fun SummaryNote(text: String) {
-    Text(
-        text = text,
-        style = CardwiseTheme.typography.caption,
-        color = CardwiseTheme.colors.muted,
-        modifier = Modifier.padding(horizontal = 11.dp),
-    )
+private fun ValueInfo(summary: Summary) {
+    val withoutPrice = summary.cardsWithoutPrice.toInt()
+    Column {
+        Text(
+            summary.priceUpdatedAt?.let { stringResource(Res.string.details_price_source_dated, formatDate(it)) }
+                ?: stringResource(Res.string.details_price_source),
+            style = CardwiseTheme.typography.caption,
+        )
+        if (withoutPrice > 0) {
+            Text(
+                pluralStringResource(Res.plurals.collection_without_price, withoutPrice, withoutPrice),
+                style = CardwiseTheme.typography.caption,
+            )
+        }
+    }
 }
 
 /**
