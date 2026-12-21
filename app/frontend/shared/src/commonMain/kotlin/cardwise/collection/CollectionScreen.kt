@@ -23,9 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cardwise.api.generated.models.EntryBody
+import cardwise.api.generated.models.Summary
 import cardwise.card.CardThumbnail
 import cardwise.card.FilterSheet
 import cardwise.card.cardMeta
+import cardwise.card.formatDate
 import cardwise.card.formatEuro
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
@@ -66,7 +68,11 @@ import cardwise.shared.generated.resources.collection_stat_value
 import cardwise.shared.generated.resources.collection_subtitle
 import cardwise.shared.generated.resources.collection_unsaved_quantity
 import cardwise.shared.generated.resources.collection_unsaved_removal
+import cardwise.shared.generated.resources.collection_without_price
+import cardwise.shared.generated.resources.details_price_source
+import cardwise.shared.generated.resources.details_price_source_dated
 import cardwise.shared.generated.resources.nav_collection
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The collection tab: the user's cards with search, filters, quantities and removal. */
@@ -81,7 +87,7 @@ fun CollectionScreen(
     var showFilter by remember { mutableStateOf(false) }
 
     // Reloads whenever the tab is opened, so the list shows the server's current state.
-    LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(Unit) { viewModel.refresh() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -103,16 +109,7 @@ fun CollectionScreen(
                 },
             )
         }
-        item {
-            // Shown as in the design; the numbers follow with #37.
-            StatsRow(
-                listOf(
-                    "–" to stringResource(Res.string.collection_stat_total),
-                    "–" to stringResource(Res.string.collection_stat_unique),
-                    "–" to stringResource(Res.string.collection_stat_value),
-                ),
-            )
-        }
+        item { SummaryStats(state.summary) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 CardwiseButton(
@@ -175,7 +172,7 @@ fun CollectionScreen(
                     action = {
                         CardwiseButton(
                             text = stringResource(Res.string.collection_retry),
-                            onClick = { viewModel.load() },
+                            onClick = viewModel::refresh,
                             variant = ButtonVariant.Soft,
                         )
                     },
@@ -243,6 +240,43 @@ fun CollectionScreen(
             onDismiss = { showFilter = false },
         )
     }
+}
+
+/**
+ * Total cards, unique cards and total value of the whole collection, "–" while unknown.
+ * Below: where the prices come from, and how many cards have no price and so are not in the value.
+ */
+@Composable
+private fun SummaryStats(summary: Summary?) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        StatsRow(
+            listOf(
+                (summary?.totalCards?.toString() ?: "–") to stringResource(Res.string.collection_stat_total),
+                (summary?.uniqueCards?.toString() ?: "–") to stringResource(Res.string.collection_stat_unique),
+                (summary?.totalValueEur?.let(::formatEuro) ?: "–") to stringResource(Res.string.collection_stat_value),
+            ),
+        )
+        if (summary != null) {
+            val withoutPrice = summary.cardsWithoutPrice.toInt()
+            SummaryNote(
+                summary.priceUpdatedAt?.let { stringResource(Res.string.details_price_source_dated, formatDate(it)) }
+                    ?: stringResource(Res.string.details_price_source),
+            )
+            if (withoutPrice > 0) {
+                SummaryNote(pluralStringResource(Res.plurals.collection_without_price, withoutPrice, withoutPrice))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryNote(text: String) {
+    Text(
+        text = text,
+        style = CardwiseTheme.typography.caption,
+        color = CardwiseTheme.colors.muted,
+        modifier = Modifier.padding(horizontal = 11.dp),
+    )
 }
 
 /**
