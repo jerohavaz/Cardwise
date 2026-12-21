@@ -170,7 +170,12 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                 )
                 MainNavigationBar(
                     selected = tab,
-                    onSelect = { tab = it },
+                    onSelect = {
+                        // A tab always opens on its first page, also when tapped while one of its pages is open.
+                        tab = it
+                        pokedexCardId = null
+                        collectionPage = CollectionPage.Overview
+                    },
                     modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
                 )
             }
