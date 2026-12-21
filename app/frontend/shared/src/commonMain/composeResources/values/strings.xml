@@ -86,7 +86,8 @@
     <string name="collection_remove_confirm">Entfernen</string>
     <string name="collection_stat_total">Karten gesamt</string>
     <string name="collection_stat_unique">Unikate</string>
-    <string name="collection_stat_value">Gesamtwert</string>
+    <string name="collection_stat_value">Gesamtwert ⓘ</string>
+    <string name="collection_without_price">%1$d ohne Preis</string>
     <string name="collection_scan">Karte scannen</string>
     <string name="collection_manual">Manuell</string>
     <string name="variant_normal">Normal</string>

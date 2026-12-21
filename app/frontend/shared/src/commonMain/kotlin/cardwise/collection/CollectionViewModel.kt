@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cardwise.api.Api
 import cardwise.api.generated.models.EntryBody
+import cardwise.api.generated.models.Summary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -16,6 +17,8 @@ import kotlinx.coroutines.launch
 private const val PageSize = 30
 
 data class CollectionUiState(
+    /** Numbers for the whole collection, independent of search and filters; null while unknown. */
+    val summary: Summary? = null,
     val entries: List<EntryBody> = emptyList(),
     val types: List<String> = emptyList(),
     val rarities: List<String> = emptyList(),
@@ -51,6 +54,13 @@ class CollectionViewModel(private val api: Api) : ViewModel() {
     private val saving = mutableSetOf<String>()
     private var loading: Job? = null
     private var loadingMore: Job? = null
+    private var loadingSummary: Job? = null
+
+    /** Loads the list and the summary anew: when the tab opens and to retry after an error. */
+    fun refresh() {
+        load()
+        loadSummary()
+    }
 
     fun onQueryChange(value: String) {
         state = state.copy(query = value)
@@ -73,8 +83,24 @@ class CollectionViewModel(private val api: Api) : ViewModel() {
         load()
     }
 
+    /** Loads the summary; a newer call cancels an older one. */
+    private fun loadSummary() {
+        loadingSummary?.cancel()
+        loadingSummary = viewModelScope.launch {
+            val summary = try {
+                api.collectionSummary()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // No numbers are better than outdated ones.
+                null
+            }
+            state = state.copy(summary = summary)
+        }
+    }
+
     /** Loads the first page of entries and the filter options. A newer call cancels an older one. */
-    fun load(delayMillis: Long = 0) {
+    private fun load(delayMillis: Long = 0) {
         loading?.cancel()
         loadingMore?.cancel()
         // Set right away, so no older page is added while the new search waits.
@@ -159,6 +185,7 @@ class CollectionViewModel(private val api: Api) : ViewModel() {
                     val updated = api.setQuantity(entryId, quantity)
                     state = state.copy(entries = state.entries.map { if (it.id == entryId) updated else it })
                 }
+                loadSummary()
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {

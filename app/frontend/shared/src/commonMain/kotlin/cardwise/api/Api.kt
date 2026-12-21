@@ -16,6 +16,7 @@ import cardwise.api.generated.models.EntryBody
 import cardwise.api.generated.models.Filters
 import cardwise.api.generated.models.GetMeOutputBody
 import cardwise.api.generated.models.RefreshInputBody
+import cardwise.api.generated.models.Summary
 import cardwise.api.generated.models.VerifyInputBody
 import cardwise.api.generated.models.VerifyOutputBody
 import cardwise.auth.TokenStore
@@ -109,6 +110,10 @@ class Api(baseUrl: String, private val store: TokenStore) {
     /** Returns the types and rarities found in the user's collection. */
     suspend fun collectionFilters(): Filters =
         collection.getCollectionFilters().body()
+
+    /** Returns the numbers for the user's whole collection, independent of search and filters. */
+    suspend fun collectionSummary(): Summary =
+        collection.getCollectionSummary().body()
 
     /** Sets the quantity of a collection entry (1–9999) and returns the updated entry. */
     suspend fun setQuantity(entryId: String, quantity: Int): EntryBody =

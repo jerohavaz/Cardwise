@@ -12,20 +12,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import cardwise.api.generated.models.EntryBody
+import cardwise.api.generated.models.Summary
 import cardwise.card.CardThumbnail
 import cardwise.card.FilterSheet
 import cardwise.card.cardMeta
+import cardwise.card.formatDate
 import cardwise.card.formatEuro
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
@@ -39,7 +49,7 @@ import cardwise.designsystem.components.IconButtonVariant
 import cardwise.designsystem.components.ScreenHeader
 import cardwise.designsystem.components.SearchField
 import cardwise.designsystem.components.SectionHeader
-import cardwise.designsystem.components.StatsRow
+import cardwise.designsystem.components.StatCard
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.shared.generated.resources.Res
@@ -66,7 +76,10 @@ import cardwise.shared.generated.resources.collection_stat_value
 import cardwise.shared.generated.resources.collection_subtitle
 import cardwise.shared.generated.resources.collection_unsaved_quantity
 import cardwise.shared.generated.resources.collection_unsaved_removal
+import cardwise.shared.generated.resources.collection_without_price
+import cardwise.shared.generated.resources.details_price_source
 import cardwise.shared.generated.resources.nav_collection
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** The collection tab: the user's cards with search, filters, quantities and removal. */
@@ -81,7 +94,7 @@ fun CollectionScreen(
     var showFilter by remember { mutableStateOf(false) }
 
     // Reloads whenever the tab is opened, so the list shows the server's current state.
-    LaunchedEffect(Unit) { viewModel.load() }
+    LaunchedEffect(Unit) { viewModel.refresh() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -103,16 +116,7 @@ fun CollectionScreen(
                 },
             )
         }
-        item {
-            // Shown as in the design; the numbers follow with #37.
-            StatsRow(
-                listOf(
-                    "–" to stringResource(Res.string.collection_stat_total),
-                    "–" to stringResource(Res.string.collection_stat_unique),
-                    "–" to stringResource(Res.string.collection_stat_value),
-                ),
-            )
-        }
+        item { SummaryStats(state.summary) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 CardwiseButton(
@@ -175,7 +179,7 @@ fun CollectionScreen(
                     action = {
                         CardwiseButton(
                             text = stringResource(Res.string.collection_retry),
-                            onClick = { viewModel.load() },
+                            onClick = viewModel::refresh,
                             variant = ButtonVariant.Soft,
                         )
                     },
@@ -243,6 +247,74 @@ fun CollectionScreen(
             onDismiss = { showFilter = false },
         )
     }
+}
+
+/**
+ * Total cards, unique cards and total value of the whole collection, "–" while unknown.
+ * Tapping the value shows where the prices come from and how many cards have no price,
+ * so are not in the value.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SummaryStats(summary: Summary?) {
+    val colors = CardwiseTheme.colors
+    val tooltip = rememberTooltipState(isPersistent = true)
+    val scope = rememberCoroutineScope()
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatCard(
+            value = summary?.totalCards?.toString() ?: "–",
+            label = stringResource(Res.string.collection_stat_total),
+            modifier = Modifier.weight(1f),
+        )
+        StatCard(
+            value = summary?.uniqueCards?.toString() ?: "–",
+            label = stringResource(Res.string.collection_stat_unique),
+            modifier = Modifier.weight(1f),
+        )
+        // The tooltip box takes the size of its content, so the share of the row is set around it.
+        Box(Modifier.weight(1f)) {
+            TooltipBox(
+                // Below the tile, so it does not cover the header text.
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+                tooltip = {
+                    if (summary != null) {
+                        // Wide enough for the info to stay on one line.
+                        PlainTooltip(
+                            maxWidth = 300.dp,
+                            containerColor = colors.text,
+                            contentColor = colors.surface,
+                        ) { ValueInfo(summary) }
+                    }
+                },
+                state = tooltip,
+                // Shown on tap instead of long press.
+                enableUserInput = false,
+            ) {
+                StatCard(
+                    value = summary?.totalValueEur?.let(::formatEuro) ?: "–",
+                    label = stringResource(Res.string.collection_stat_value),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(CardwiseTheme.shapes.xl)
+                        .clickable(enabled = summary != null) { scope.launch { tooltip.show() } },
+                )
+            }
+        }
+    }
+}
+
+/** Price source, price date and the number of cards without a price, e.g. "Cardmarket-Trend · 19.12.2026 · 2 ohne Preis". */
+@Composable
+private fun ValueInfo(summary: Summary) {
+    val withoutPrice = summary.cardsWithoutPrice.toInt()
+    Text(
+        listOfNotNull(
+            stringResource(Res.string.details_price_source),
+            summary.priceUpdatedAt?.let(::formatDate),
+            if (withoutPrice > 0) stringResource(Res.string.collection_without_price, withoutPrice) else null,
+        ).joinToString(" · "),
+        style = CardwiseTheme.typography.caption,
+    )
 }
 
 /**
