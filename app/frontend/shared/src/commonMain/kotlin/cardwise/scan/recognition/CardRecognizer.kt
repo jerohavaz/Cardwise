@@ -1,7 +1,7 @@
 package cardwise.scan.recognition
 
 /** What the scanner knows about a card without asking the server. */
-data class CardLabel(val name: String, val number: String, val setId: String)
+data class CardLabel(val id: String, val name: String, val number: String, val setId: String)
 
 /**
  * Combines reference-art similarity and OCR into card suggestions, like the CardHubAI prototype.
@@ -24,7 +24,7 @@ class CardRecognizer internal constructor(
     }
 
     /** Name, collector number and set of a catalogue card, e.g. for the suggestion list. */
-    fun describe(cardId: String): CardLabel? = catalogue.cards[cardId]?.let { CardLabel(it.name, it.number, it.setId) }
+    fun describe(cardId: String): CardLabel? = catalogue.cards[cardId]?.let { CardLabel(it.cardId, it.name, it.number, it.setId) }
 
     companion object {
         private const val VISUAL_HITS = 20
