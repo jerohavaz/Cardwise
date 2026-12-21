@@ -37,6 +37,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import cardwise.api.generated.models.CardResponse
+import cardwise.card.AddRow
+import cardwise.card.AddToCollectionSheet
+import cardwise.card.CollectionAdder
+import cardwise.card.activeVariants
 import cardwise.designsystem.components.BackHeader
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardAspectRatio
@@ -44,6 +49,7 @@ import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.EmptyState
 import cardwise.designsystem.components.InfoBanner
 import cardwise.designsystem.components.Panel
+import cardwise.designsystem.components.SectionHeader
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.scan.recognition.CardScanner
@@ -56,7 +62,9 @@ import cardwise.shared.generated.resources.scan_card_meta
 import cardwise.shared.generated.resources.scan_denied_message
 import cardwise.shared.generated.resources.scan_denied_title
 import cardwise.shared.generated.resources.scan_hint
+import cardwise.shared.generated.resources.scan_lookup_failed
 import cardwise.shared.generated.resources.scan_manual
+import cardwise.shared.generated.resources.scan_next
 import cardwise.shared.generated.resources.scan_no_match_message
 import cardwise.shared.generated.resources.scan_no_match_title
 import cardwise.shared.generated.resources.scan_partial
@@ -93,17 +101,20 @@ private sealed interface ScannerState {
 /** Recognition of the current photo. */
 private sealed interface Recognition {
     data object Running : Recognition
-    class Done(val result: ScanResult) : Recognition
+    /** [cards] are the scanner's suggestions as catalog cards, best first. */
+    class Done(val result: ScanResult, val cards: List<CardResponse>) : Recognition
     data object Failed : Recognition
+    /** The photo was recognized, but the catalog could not be reached. */
+    data object LookupFailed : Recognition
     data object Unavailable : Recognition
 }
 
 /**
- * Takes a still photo of a card and suggests matching cards. The photo stays in memory and is shown
- * until the user takes a new one. Confirming a suggestion and adding it follows with #36.
+ * Takes a still photo of a card and suggests matching cards; the user picks the right one and adds
+ * it to the collection. The photo stays in memory and is shown until the user takes a new one.
  */
 @Composable
-fun ScanScreen(onBack: () -> Unit, onManualAdd: () -> Unit) {
+fun ScanScreen(viewModel: ScanViewModel, onBack: () -> Unit, onManualAdd: () -> Unit) {
     var takePhoto by remember { mutableStateOf<(suspend () -> ImageBitmap)?>(null) }
     var capturing by remember { mutableStateOf(false) }
     var capturedViewfinder by remember { mutableStateOf(IntSize.Zero) }
@@ -112,6 +123,7 @@ fun ScanScreen(onBack: () -> Unit, onManualAdd: () -> Unit) {
     var error by remember { mutableStateOf<CameraError?>(null) }
     var viewfinderSize by remember { mutableStateOf(IntSize.Zero) }
     var recognition by remember { mutableStateOf<Recognition?>(null) }
+    var sheetCard by remember { mutableStateOf<CardResponse?>(null) }
     val scope = rememberCoroutineScope()
     val frameSize = with(LocalDensity.current) {
         IntSize((FrameHeight.toPx() * CardAspectRatio).roundToInt(), FrameHeight.roundToPx())
@@ -140,18 +152,32 @@ fun ScanScreen(onBack: () -> Unit, onManualAdd: () -> Unit) {
         val shot = photo
         if (shot == null) {
             recognition = null
+            // The counts belong to one photo.
+            viewModel.adder.reset()
             return@LaunchedEffect
         }
         recognition = Recognition.Running
         val state = snapshotFlow { scannerState }.first { it != ScannerState.Loading }
         recognition = if (state is ScannerState.Ready) {
-            try {
+            val result = try {
                 val card = withContext(Dispatchers.Default) { shot.cropToFrame(capturedViewfinder, capturedFrame) }
-                Recognition.Done(state.scanner.scan(card))
+                state.scanner.scan(card)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                null
+            }
+            if (result == null) {
                 Recognition.Failed
+            } else {
+                try {
+                    val suggestions = result.suggestions.mapNotNull { state.scanner.recognizer.describe(it.cardId) }
+                    Recognition.Done(result, viewModel.catalogCards(suggestions))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    Recognition.LookupFailed
+                }
             }
         } else {
             Recognition.Unavailable
@@ -171,7 +197,7 @@ fun ScanScreen(onBack: () -> Unit, onManualAdd: () -> Unit) {
                     onError = { error = it },
                     modifier = Modifier.padding(top = 12.dp, bottom = 9.dp).onSizeChanged { viewfinderSize = it },
                 )
-                recognition?.let { RecognitionResult(it, scannerState) }
+                recognition?.let { RecognitionResult(it, viewModel.adder, onSelect = { card -> sheetCard = card }) }
                 if (photo == null) {
                     CardwiseButton(
                         text = stringResource(Res.string.scan_capture),
@@ -198,10 +224,12 @@ fun ScanScreen(onBack: () -> Unit, onManualAdd: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 } else {
+                    // Once the card is added, scanning the next one is the main action.
+                    val added = viewModel.adder.added.isNotEmpty()
                     CardwiseButton(
-                        text = stringResource(Res.string.scan_retry),
+                        text = stringResource(if (added) Res.string.scan_next else Res.string.scan_retry),
                         onClick = { takePhoto = null; recognition = null; photo = null },
-                        variant = ButtonVariant.Soft,
+                        variant = if (added) ButtonVariant.Primary else ButtonVariant.Soft,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -227,11 +255,15 @@ fun ScanScreen(onBack: () -> Unit, onManualAdd: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
     }
+
+    sheetCard?.let { card ->
+        AddToCollectionSheet(card, viewModel.adder, onDismiss = { sheetCard = null })
+    }
 }
 
-/** Progress, suggestions or a message for the current photo. */
+/** Progress, the suggested cards or a message for the current photo. [onSelect] opens a card for adding. */
 @Composable
-private fun RecognitionResult(recognition: Recognition, scannerState: ScannerState) {
+private fun RecognitionResult(recognition: Recognition, adder: CollectionAdder, onSelect: (CardResponse) -> Unit) {
     val colors = CardwiseTheme.colors
     when (recognition) {
         Recognition.Running -> Row(
@@ -243,14 +275,14 @@ private fun RecognitionResult(recognition: Recognition, scannerState: ScannerSta
             Text(stringResource(Res.string.scan_recognizing), style = CardwiseTheme.typography.label, color = colors.muted)
         }
         Recognition.Failed -> InfoBanner(stringResource(Res.string.scan_recognition_failed))
+        Recognition.LookupFailed -> InfoBanner(stringResource(Res.string.scan_lookup_failed))
         Recognition.Unavailable -> InfoBanner(stringResource(Res.string.scan_recognition_unavailable))
         is Recognition.Done -> {
             val result = recognition.result
-            val scanner = (scannerState as? ScannerState.Ready)?.scanner ?: return
             if (result.imageError != null || result.textError != null) {
                 InfoBanner(stringResource(Res.string.scan_partial))
             }
-            if (result.suggestions.isEmpty()) {
+            if (recognition.cards.isEmpty()) {
                 Panel {
                     EmptyState(
                         icon = CardwiseIcon.Search,
@@ -259,24 +291,22 @@ private fun RecognitionResult(recognition: Recognition, scannerState: ScannerSta
                     )
                 }
             } else {
-                // Selecting a card and adding it to the collection follows with #36.
-                Panel {
-                    Text(stringResource(Res.string.scan_suggestions), style = CardwiseTheme.typography.section, color = colors.text)
-                    for (suggestion in result.suggestions) {
-                        val card = scanner.recognizer.describe(suggestion.cardId) ?: continue
-                        Column(Modifier.padding(top = 12.dp)) {
-                            Text(card.name, style = CardwiseTheme.typography.bodyStrong, color = colors.text)
-                            Text(
-                                stringResource(Res.string.scan_card_meta, card.setId, card.number),
-                                style = CardwiseTheme.typography.caption,
-                                color = colors.muted,
-                                modifier = Modifier.padding(top = 3.dp),
-                            )
-                        }
-                    }
+                SectionHeader(title = stringResource(Res.string.scan_suggestions))
+                for (card in recognition.cards) {
+                    // How often the card was added from this photo, over all its variants.
+                    val added = card.activeVariants().sumOf { adder.added[it.id] ?: 0 }
+                    AddRow(
+                        card = card,
+                        title = card.data.name,
+                        subtitle = stringResource(Res.string.scan_card_meta, card.data.set.name, card.data.localId),
+                        addedCount = added.takeIf { it > 0 },
+                        isAdding = false,
+                        failed = false,
+                        onAdd = { onSelect(card) },
+                        onClick = { onSelect(card) },
+                    )
                 }
             }
-
         }
     }
 }

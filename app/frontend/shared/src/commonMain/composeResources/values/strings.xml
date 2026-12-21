@@ -100,6 +100,7 @@
     <string name="scan_captured">Foto aufgenommen</string>
     <string name="scan_capture">Scannen</string>
     <string name="scan_retry">Nochmal scannen</string>
+    <string name="scan_next">Nächste Karte scannen</string>
     <string name="scan_manual">Manuelle Suche</string>
     <string name="scan_denied_title">Kein Zugriff auf die Kamera</string>
     <string name="scan_denied_message">Erlaube den Zugriff in den Systemeinstellungen oder füge die Karte manuell hinzu.</string>
@@ -111,6 +112,7 @@
     <string name="scan_no_match_title">Keine Karte erkannt</string>
     <string name="scan_no_match_message">Halte die Karte gerade in den Rahmen und versuche es noch einmal oder suche sie manuell.</string>
     <string name="scan_partial">Die Erkennung ist eingeschränkt. Prüfe die Vorschläge besonders sorgfältig.</string>
+    <string name="scan_lookup_failed">Die Vorschläge konnten nicht geladen werden. Prüfe die Verbindung und versuche es noch einmal.</string>
     <string name="scan_recognition_failed">Die Erkennung hat nicht geklappt. Versuche es noch einmal.</string>
     <string name="scan_recognition_unavailable">Die Kartenerkennung ist auf diesem Gerät noch nicht verfügbar.</string>
 
