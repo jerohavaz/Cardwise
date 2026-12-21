@@ -137,7 +137,7 @@ class AuthViewModel(private val service: AuthService) : ViewModel() {
         state = when {
             user == null -> state.copy(step = AuthStep.Email)
             user.onboardingRequired -> state.copy(step = AuthStep.Username, email = user.email)
-            else -> state.copy(step = AuthStep.SignedIn, signedInAs = user.username)
+            else -> state.copy(step = AuthStep.SignedIn, signedInAs = user.username, email = user.email)
         }
     }
 
