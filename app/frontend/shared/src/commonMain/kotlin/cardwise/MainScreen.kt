@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,6 +61,8 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     var detailsBack by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
     // Card details opened from the Pokédex; null shows the catalog.
     var pokedexCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Counts the taps on the bar. Each tap builds the page anew, so a tap on the open tab scrolls its list to the top.
+    var barTaps by remember { mutableIntStateOf(0) }
     // The two long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
     val hidesBarOnScroll = when (tab) {
         MainTab.Pokedex -> pokedexCardId == null
@@ -85,7 +89,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
             contentAlignment = Alignment.Center,
         ) {
             when (tab) {
-                MainTab.Pokedex -> {
+                MainTab.Pokedex -> key(barTaps) {
                     PlatformBackHandler(enabled = pokedexCardId != null) { pokedexCardId = null }
                     val cardId = pokedexCardId
                     if (cardId == null) {
@@ -103,7 +107,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     }
                 }
                 // One view model per user, so a new sign-in never shows the previous user's cards.
-                MainTab.Collection -> {
+                MainTab.Collection -> key(barTaps) {
                     val manualAdd = viewModel(key = "manual-$username") { ManualAddViewModel(api) }
                     // Manual add starts empty when opened anew, but keeps its search when coming back from a card.
                     val openManualAdd = {
@@ -161,6 +165,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     tab = it
                     pokedexCardId = null
                     collectionPage = CollectionPage.Overview
+                    barTaps++
                 },
                 modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
             )
