@@ -198,8 +198,8 @@ FROM catalog_card_details
 WHERE id = sqlc.arg(id)::uuid;
 
 -- name: SearchCatalogCards :many
--- Matches every search term against the localized card name or set name.
--- Full card IDs and collector numbers also match exactly.
+-- Matches every search term against the localized card name, set name, or exact collector number.
+-- Printed collector numbers (e.g. 60/102) match by their numerator. Full card IDs also match exactly.
 --
 -- Supports release-date and price sorting, with missing values last.
 -- The name and UUID provide a deterministic order for pagination.
@@ -216,6 +216,11 @@ WHERE locale = sqlc.arg(locale)::text
           WHERE term <> ''
             AND strpos(lower(name), term) = 0
             AND strpos(lower(set_name), term) = 0
+            AND lower(local_id) <> term
+            AND NOT (
+                term ~ '^[^/]+/[0-9]+$'
+                AND lower(local_id) = split_part(term, '/', 1)
+            )
       )
   )
   AND (

@@ -254,6 +254,7 @@ func TestCatalogHTTP(t *testing.T) {
 	for _, payload := range []json.RawMessage{
 		json.RawMessage(`{"id":"sv03.5","name":"151","serie":{"id":"base"}}`),
 		json.RawMessage(`{"id":"sv10","name":"Wachsendes Chaos","serie":{"id":"base"}}`),
+		json.RawMessage(`{"id":"base2","name":"Jungle","serie":{"id":"base"}}`),
 	} {
 		if err := s.UpsertSet(f.ctx, "de", payload); err != nil {
 			t.Fatal(err)
@@ -262,6 +263,8 @@ func TestCatalogHTTP(t *testing.T) {
 	for _, payload := range []json.RawMessage{
 		json.RawMessage(`{"id":"sv03.5-025","localId":"025","name":"Pikachu","category":"Pokemon","set":{"id":"sv03.5"}}`),
 		json.RawMessage(`{"id":"sv10-001","localId":"001","name":"Algitt","category":"Pokemon","set":{"id":"sv10"}}`),
+		json.RawMessage(`{"id":"base1-60","localId":"60","name":"Flegmon","category":"Pokemon","set":{"id":"base1"}}`),
+		json.RawMessage(`{"id":"base2-160","localId":"160","name":"Flegmon","category":"Pokemon","set":{"id":"base2"}}`),
 	} {
 		if err := s.UpsertCard(f.ctx, "de", payload); err != nil {
 			t.Fatal(err)
@@ -286,6 +289,14 @@ func TestCatalogHTTP(t *testing.T) {
 		{query: "  ALGITT  wachsendes chaos ", setID: "sv10"},
 		{query: "Pikachu 151", setID: "sv03.5"},
 		{query: "58", setID: "base1"},
+		{query: "Flegmon 60", setID: "base1"},
+		{query: "60 FLEGMON", setID: "base1"},
+		{query: "60/102", setID: "base1"},
+		{query: "Flegmon 60/102", setID: "base1"},
+		{query: "Flegmon 6"},
+		{query: "Flegmon 60/abc"},
+		{query: "Flegmon 60/102 extra"},
+		{query: "102"},
 		{query: "base1-58", setID: "base1"},
 		{query: "Algitt 151"},
 	} {
