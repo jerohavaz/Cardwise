@@ -25,6 +25,7 @@ import cardwise.pokedex.PokedexScreen
 import cardwise.pokedex.PokedexViewModel
 import cardwise.profile.ProfileScreen
 import cardwise.scan.ScanScreen
+import cardwise.scan.ScanViewModel
 import cardwise.designsystem.components.MainNavigationBar
 import cardwise.designsystem.components.MainTab
 import cardwise.designsystem.theme.CardwiseTheme
@@ -99,6 +100,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                             onOpenCard = openCard,
                         )
                         CollectionPage.Scan -> ScanScreen(
+                            viewModel = viewModel(key = "scan-$username") { ScanViewModel(api) },
                             onBack = { collectionPage = CollectionPage.Overview },
                             onManualAdd = openManualAdd,
                         )
