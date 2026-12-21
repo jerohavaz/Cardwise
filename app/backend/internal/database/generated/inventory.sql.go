@@ -221,6 +221,11 @@ WHERE e.user_id = $1::uuid
           WHERE term <> ''
             AND strpos(lower(c.name), term) = 0
             AND strpos(lower(c.set_name), term) = 0
+            AND lower(c.local_id) <> term
+            AND NOT (
+                term ~ '^[^/]+/[0-9]+$'
+                AND lower(c.local_id) = split_part(term, '/', 1)
+            )
       )
   )
   AND (
