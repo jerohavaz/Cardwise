@@ -41,7 +41,12 @@ fun App(store: TokenStore) {
                 AuthStep.Email -> EmailScreen(state, auth::onEmailChange, auth::submitEmail)
                 AuthStep.Code -> CodeScreen(state, auth::onCodeChange, auth::submitCode, auth::resendCode, auth::changeEmail)
                 AuthStep.Username -> UsernameScreen(state, auth::onUsernameChange, auth::submitUsername)
-                AuthStep.SignedIn -> MainScreen(api, state.signedInAs.orEmpty(), onLogout = auth::logout)
+                AuthStep.SignedIn -> {
+                    // Logout clears the state while this screen still fades out, so it keeps who was signed in.
+                    val username = remember { state.signedInAs.orEmpty() }
+                    val email = remember { state.email }
+                    MainScreen(api, username, email, onLogout = auth::logout)
+                }
             }
         }
     }

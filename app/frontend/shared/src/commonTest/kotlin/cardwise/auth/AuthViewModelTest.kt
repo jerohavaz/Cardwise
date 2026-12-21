@@ -58,6 +58,14 @@ class AuthViewModelTest {
         assertEquals("demo", vm.state.signedInAs)
     }
 
+    // The profile shows the email, also when the app starts with a session and nothing was typed.
+    @Test
+    fun signedInUserHasTheEmailFromTheBackend() = runTest(dispatcher) {
+        val vm = AuthViewModel(fake(signedIn = true))
+        settle()
+        assertEquals("demo@cardwise.app", vm.state.email)
+    }
+
     @Test
     fun newUserGoesThroughEmailCodeAndUsername() = runTest(dispatcher) {
         val vm = AuthViewModel(fake())
