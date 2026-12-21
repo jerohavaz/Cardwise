@@ -9,8 +9,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
@@ -23,7 +21,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -44,7 +41,6 @@ import cardwise.scan.ScanScreen
 import cardwise.scan.ScanViewModel
 import cardwise.designsystem.components.MainNavigationBar
 import cardwise.designsystem.components.MainTab
-import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.theme.CardwiseTheme
 import kotlin.math.sign
 
@@ -158,27 +154,16 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
             enter = slideInVertically(tween(NavBarSlideMillis)) { it } + fadeIn(tween(NavBarSlideMillis)),
             exit = slideOutVertically(tween(NavBarSlideMillis)) { it } + fadeOut(tween(NavBarSlideMillis)),
         ) {
-            Box(contentAlignment = Alignment.BottomCenter) {
-                // Content scrolls behind the bar and fades out towards it instead of ending at a hard edge.
-                // The fade stays light, so cards behind the bar remain visible.
-                val screen = CardwiseTheme.colors.screen
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(NavBarSpace)
-                        .background(Brush.verticalGradient(listOf(screen.copy(alpha = 0f), screen.copy(alpha = 0.8f)))),
-                )
-                MainNavigationBar(
-                    selected = tab,
-                    onSelect = {
-                        // A tab always opens on its first page, also when tapped while one of its pages is open.
-                        tab = it
-                        pokedexCardId = null
-                        collectionPage = CollectionPage.Overview
-                    },
-                    modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
-                )
-            }
+            MainNavigationBar(
+                selected = tab,
+                onSelect = {
+                    // A tab always opens on its first page, also when tapped while one of its pages is open.
+                    tab = it
+                    pokedexCardId = null
+                    collectionPage = CollectionPage.Overview
+                },
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 12.dp),
+            )
         }
     }
 }
