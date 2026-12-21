@@ -46,6 +46,7 @@ import cardwise.designsystem.components.CollectionItemRow
 import cardwise.designsystem.components.ConfirmSheet
 import cardwise.designsystem.components.EmptyState
 import cardwise.designsystem.components.IconButtonVariant
+import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.ScreenHeader
 import cardwise.designsystem.components.SearchField
 import cardwise.designsystem.components.SectionHeader
@@ -98,7 +99,7 @@ fun CollectionScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = NavBarSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {

@@ -258,7 +258,7 @@ fun EmptyState(
     }
 }
 
-/** Action bar fixed to the bottom of the screen with a soft gradient on top. */
+/** Action bar fixed above the navigation bar with a soft gradient on top. */
 @Composable
 fun BoxScope.StickyActionBar(
     modifier: Modifier = Modifier,
@@ -269,8 +269,8 @@ fun BoxScope.StickyActionBar(
         modifier = modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .background(Brush.verticalGradient(0f to screen.copy(alpha = 0f), 0.17f to screen))
-            .padding(top = 26.dp, bottom = 22.dp),
+            .background(Brush.verticalGradient(0f to screen.copy(alpha = 0f), 0.09f to screen))
+            .padding(top = 26.dp, bottom = NavBarSpace),
     ) {
         content()
     }

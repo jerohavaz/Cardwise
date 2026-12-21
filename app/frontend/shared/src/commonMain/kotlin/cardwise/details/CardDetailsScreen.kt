@@ -39,6 +39,7 @@ import cardwise.designsystem.components.CardArtwork
 import cardwise.designsystem.components.CardwiseBadge
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.EmptyState
+import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.Panel
 import cardwise.designsystem.components.SectionHeader
 import cardwise.designsystem.components.SegmentedControl
@@ -80,8 +81,8 @@ fun CardDetailsScreen(viewModel: CardDetailsViewModel, cardId: String, canAdd: B
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            // Leaves room for the button fixed to the bottom.
-            contentPadding = PaddingValues(bottom = if (canAdd) 96.dp else 16.dp),
+            // Leaves room for the navigation bar and the button fixed above it.
+            contentPadding = PaddingValues(bottom = if (canAdd) NavBarSpace + 74.dp else NavBarSpace),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { BackHeader(title = stringResource(Res.string.details_title), onBack = onBack) }

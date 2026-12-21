@@ -3,6 +3,8 @@ package cardwise
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
@@ -12,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cardwise.api.Api
@@ -28,13 +31,13 @@ import cardwise.scan.ScanScreen
 import cardwise.scan.ScanViewModel
 import cardwise.designsystem.components.MainNavigationBar
 import cardwise.designsystem.components.MainTab
+import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.theme.CardwiseTheme
 
 /** Pages of the collection tab. */
 private enum class CollectionPage { Overview, Scan, ManualAdd, Details }
 
 /** Space the floating navigation bar covers at the bottom of the screen. */
-private val NavBarSpace = 110.dp
 
 /** The app after sign-in: the selected tab with the navigation bar floating above it. */
 @Composable
@@ -54,7 +57,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
             .safeDrawingPadding(),
     ) {
         Box(
-            Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, bottom = NavBarSpace),
+            Modifier.fillMaxSize().padding(horizontal = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
             when (tab) {
@@ -121,6 +124,16 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                 MainTab.Profile -> ProfileScreen(username, email, onLogout)
             }
         }
+        // Content scrolls behind the bar and fades out towards it instead of ending at a hard edge.
+        // The fade stays light, so cards behind the bar remain visible.
+        val screen = CardwiseTheme.colors.screen
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .height(NavBarSpace)
+                .background(Brush.verticalGradient(listOf(screen.copy(alpha = 0f), screen.copy(alpha = 0.8f)))),
+        )
         MainNavigationBar(
             selected = tab,
             onSelect = { tab = it },

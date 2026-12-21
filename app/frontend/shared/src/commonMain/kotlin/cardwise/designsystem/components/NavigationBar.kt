@@ -44,6 +44,12 @@ enum class MainTab(val label: StringResource, val icon: CardwiseIcon) {
  * Floating bottom navigation bar.
  * It overlaps the content, so screens need about 110 dp of bottom padding.
  */
+/**
+ * Height the floating bar takes up at the bottom of a screen, with its margins. Screens fill the whole
+ * height and keep this much bottom padding, so their last item can be scrolled above the bar.
+ */
+val NavBarSpace = 110.dp
+
 @Composable
 fun MainNavigationBar(
     selected: MainTab,
