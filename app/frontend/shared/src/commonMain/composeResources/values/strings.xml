@@ -87,10 +87,7 @@
     <string name="collection_stat_total">Karten gesamt</string>
     <string name="collection_stat_unique">Unikate</string>
     <string name="collection_stat_value">Gesamtwert ⓘ</string>
-    <plurals name="collection_without_price">
-        <item quantity="one">%1$d Karte ohne Preis, nicht eingerechnet</item>
-        <item quantity="other">%1$d Karten ohne Preis, nicht eingerechnet</item>
-    </plurals>
+    <string name="collection_without_price">%1$d ohne Preis</string>
     <string name="collection_scan">Karte scannen</string>
     <string name="collection_manual">Manuell</string>
     <string name="variant_normal">Normal</string>

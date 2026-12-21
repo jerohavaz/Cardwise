@@ -78,10 +78,8 @@ import cardwise.shared.generated.resources.collection_unsaved_quantity
 import cardwise.shared.generated.resources.collection_unsaved_removal
 import cardwise.shared.generated.resources.collection_without_price
 import cardwise.shared.generated.resources.details_price_source
-import cardwise.shared.generated.resources.details_price_source_dated
 import cardwise.shared.generated.resources.nav_collection
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /** The collection tab: the user's cards with search, filters, quantities and removal. */
@@ -276,10 +274,16 @@ private fun SummaryStats(summary: Summary?) {
         // The tooltip box takes the size of its content, so the share of the row is set around it.
         Box(Modifier.weight(1f)) {
             TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+                // Below the tile, so it does not cover the header text.
+                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
                 tooltip = {
                     if (summary != null) {
-                        PlainTooltip(containerColor = colors.text, contentColor = colors.surface) { ValueInfo(summary) }
+                        // Wide enough for the info to stay on one line.
+                        PlainTooltip(
+                            maxWidth = 300.dp,
+                            containerColor = colors.text,
+                            contentColor = colors.surface,
+                        ) { ValueInfo(summary) }
                     }
                 },
                 state = tooltip,
@@ -299,23 +303,18 @@ private fun SummaryStats(summary: Summary?) {
     }
 }
 
-/** Where the prices come from, and how many cards have no price and so are not in the value. */
+/** Price source, price date and the number of cards without a price, e.g. "Cardmarket-Trend · 19.12.2026 · 2 ohne Preis". */
 @Composable
 private fun ValueInfo(summary: Summary) {
     val withoutPrice = summary.cardsWithoutPrice.toInt()
-    Column {
-        Text(
-            summary.priceUpdatedAt?.let { stringResource(Res.string.details_price_source_dated, formatDate(it)) }
-                ?: stringResource(Res.string.details_price_source),
-            style = CardwiseTheme.typography.caption,
-        )
-        if (withoutPrice > 0) {
-            Text(
-                pluralStringResource(Res.plurals.collection_without_price, withoutPrice, withoutPrice),
-                style = CardwiseTheme.typography.caption,
-            )
-        }
-    }
+    Text(
+        listOfNotNull(
+            stringResource(Res.string.details_price_source),
+            summary.priceUpdatedAt?.let(::formatDate),
+            if (withoutPrice > 0) stringResource(Res.string.collection_without_price, withoutPrice) else null,
+        ).joinToString(" · "),
+        style = CardwiseTheme.typography.caption,
+    )
 }
 
 /**
