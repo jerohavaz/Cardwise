@@ -165,6 +165,7 @@
     <string name="details_range_month">1M</string>
     <string name="details_range_max">Max</string>
     <string name="details_range_since">seit %1$s</string>
+    <string name="details_owned">Deine · %1$d×</string>
     <string name="details_add">Zur Sammlung</string>
 
     <!-- Profil -->

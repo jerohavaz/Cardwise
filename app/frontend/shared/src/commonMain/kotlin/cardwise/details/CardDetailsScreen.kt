@@ -71,6 +71,7 @@ import cardwise.shared.generated.resources.details_fact_type
 import cardwise.shared.generated.resources.details_history_error
 import cardwise.shared.generated.resources.details_no_history
 import cardwise.shared.generated.resources.details_no_price
+import cardwise.shared.generated.resources.details_owned
 import cardwise.shared.generated.resources.details_price_source
 import cardwise.shared.generated.resources.details_range_max
 import cardwise.shared.generated.resources.details_range_month
@@ -84,16 +85,23 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * Card details: image and facts, attacks, price history per variant and adding it to the collection.
- * [canAdd] is false when opened from the collection, where the card already is.
+ * [canAdd] is false when opened from the collection, where the card already is;
+ * [owned] is the variant the user has, which the market tab starts with and marks.
  */
 @Composable
-fun CardDetailsScreen(viewModel: CardDetailsViewModel, cardId: String, canAdd: Boolean, onBack: () -> Unit) {
+fun CardDetailsScreen(
+    viewModel: CardDetailsViewModel,
+    cardId: String,
+    canAdd: Boolean,
+    onBack: () -> Unit,
+    owned: OwnedVariant? = null,
+) {
     val state = viewModel.state
     val card = state.card
     var tab by remember { mutableStateOf(0) }
     var range by remember { mutableStateOf(PriceRange.Month) }
     var showAdd by remember { mutableStateOf(false) }
-    LaunchedEffect(cardId) { viewModel.load(cardId) }
+    LaunchedEffect(cardId, owned?.variantId) { viewModel.load(cardId, owned?.variantId) }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -145,6 +153,7 @@ fun CardDetailsScreen(viewModel: CardDetailsViewModel, cardId: String, canAdd: B
                                 range,
                                 onSelectRange = { range = it },
                                 onSelectVariant = viewModel::selectVariant,
+                                owned = owned,
                             )
                         }
                     }
@@ -273,6 +282,7 @@ private fun MarketPanel(
     range: PriceRange,
     onSelectRange: (PriceRange) -> Unit,
     onSelectVariant: (String) -> Unit,
+    owned: OwnedVariant?,
 ) {
     val variants = card.marketVariants()
     val variant = variants.firstOrNull { it.id == state.variantId }
@@ -311,20 +321,26 @@ private fun MarketPanel(
         rangeInfo = since?.let { stringResource(Res.string.details_range_since, formatDate(it)) },
         footer = {
             // With a single variant there is nothing to choose.
-            if (variants.size > 1) VariantTiles(variants, state.variantId, onSelectVariant)
+            if (variants.size > 1) VariantTiles(variants, state.variantId, owned, onSelectVariant)
         },
     )
 }
 
 /** Two tiles per row, one per variant with its trend price; tapping a tile shows its price history. */
 @Composable
-private fun VariantTiles(variants: List<Variant>, selectedId: String?, onSelect: (String) -> Unit) {
+private fun VariantTiles(variants: List<Variant>, selectedId: String?, owned: OwnedVariant?, onSelect: (String) -> Unit) {
     Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         variants.chunked(2).forEach { row ->
-            // Both tiles of a row get the height of the taller one.
+            // Both tiles of a row get the height of the taller one, e.g. the one with the "Deine" badge.
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { variant ->
-                    VariantTile(variant, selected = variant.id == selectedId, onSelect, Modifier.weight(1f).fillMaxHeight())
+                    VariantTile(
+                        variant,
+                        selected = variant.id == selectedId,
+                        ownedQuantity = owned?.takeIf { it.variantId == variant.id }?.quantity,
+                        onSelect,
+                        Modifier.weight(1f).fillMaxHeight(),
+                    )
                 }
                 // Keeps a single last tile at half width.
                 if (row.size == 1) Box(Modifier.weight(1f))
@@ -334,7 +350,13 @@ private fun VariantTiles(variants: List<Variant>, selectedId: String?, onSelect:
 }
 
 @Composable
-private fun VariantTile(variant: Variant, selected: Boolean, onSelect: (String) -> Unit, modifier: Modifier) {
+private fun VariantTile(
+    variant: Variant,
+    selected: Boolean,
+    ownedQuantity: Int?,
+    onSelect: (String) -> Unit,
+    modifier: Modifier,
+) {
     val colors = CardwiseTheme.colors
     val shape = CardwiseTheme.shapes.md
     Column(
@@ -353,6 +375,9 @@ private fun VariantTile(variant: Variant, selected: Boolean, onSelect: (String) 
         // Market variants always have a price.
         variant.trendPrice()?.let {
             Text(formatEuro(it), style = CardwiseTheme.typography.labelStrong, color = colors.text)
+        }
+        if (ownedQuantity != null) {
+            CardwiseBadge(stringResource(Res.string.details_owned, ownedQuantity), modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

@@ -35,10 +35,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cardwise.api.Api
+import cardwise.api.generated.models.EntryBody
 import cardwise.collection.CollectionScreen
 import cardwise.collection.CollectionViewModel
 import cardwise.details.CardDetailsScreen
 import cardwise.details.CardDetailsViewModel
+import cardwise.details.OwnedVariant
 import cardwise.manual.ManualAddScreen
 import cardwise.manual.ManualAddViewModel
 import cardwise.pokedex.PokedexScreen
@@ -62,6 +64,9 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     // Scanner, manual add and card details open on top of the collection tab.
     var collectionPage by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
     var detailsCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The variant and quantity the user owns, when the details are opened from a collection entry.
+    var ownedVariantId by rememberSaveable { mutableStateOf<String?>(null) }
+    var ownedQuantity by rememberSaveable { mutableIntStateOf(0) }
     // Where the back button of the card details leads.
     var detailsBack by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
     // Card details opened from the Pokédex; null shows the catalog.
@@ -122,8 +127,14 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     }
                     val openCard = { cardId: String ->
                         detailsCardId = cardId
+                        ownedVariantId = null
                         detailsBack = collectionPage
                         collectionPage = CollectionPage.Details
+                    }
+                    val openEntry = { entry: EntryBody ->
+                        openCard(entry.card.id)
+                        ownedVariantId = entry.variant.id
+                        ownedQuantity = entry.quantity
                     }
                     // The system back gesture leads to the same page as the back button of each page.
                     PlatformBackHandler(enabled = collectionPage != CollectionPage.Overview) {
@@ -134,7 +145,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                             viewModel = viewModel(key = "collection-$username") { CollectionViewModel(api) },
                             onScan = { collectionPage = CollectionPage.Scan },
                             onManualAdd = openManualAdd,
-                            onOpenCard = openCard,
+                            onOpenEntry = openEntry,
                         )
                         CollectionPage.Scan -> ScanScreen(
                             viewModel = viewModel(key = "scan-$username") { ScanViewModel(api) },
@@ -151,6 +162,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                             cardId = checkNotNull(detailsCardId),
                             // A card opened from the collection is already in it.
                             canAdd = detailsBack != CollectionPage.Overview,
+                            owned = ownedVariantId?.let { OwnedVariant(it, ownedQuantity) },
                             onBack = { collectionPage = detailsBack },
                         )
                     }

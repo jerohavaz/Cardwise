@@ -89,7 +89,7 @@ fun CollectionScreen(
     viewModel: CollectionViewModel,
     onScan: () -> Unit,
     onManualAdd: () -> Unit,
-    onOpenCard: (cardId: String) -> Unit,
+    onOpenEntry: (EntryBody) -> Unit,
 ) {
     val state = viewModel.state
     var showFilter by remember { mutableStateOf(false) }
@@ -200,7 +200,7 @@ fun CollectionScreen(
                     onQuantityChange = { viewModel.changeQuantity(entry, it) },
                     onRemove = { viewModel.askRemoval(entry) },
                     onRetry = { viewModel.retry(entry.id) },
-                    onOpen = { onOpenCard(entry.card.id) },
+                    onOpen = { onOpenEntry(entry) },
                 )
             }
         }

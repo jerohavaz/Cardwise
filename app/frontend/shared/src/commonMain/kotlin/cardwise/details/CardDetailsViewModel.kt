@@ -16,6 +16,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** The variant of a card the user owns, and how many. */
+data class OwnedVariant(val variantId: String, val quantity: Int)
+
 data class CardDetailsUiState(
     val card: CardResponse? = null,
     val loadFailed: Boolean = false,
@@ -38,8 +41,11 @@ class CardDetailsViewModel(private val api: Api) : ViewModel() {
     private var loading: Job? = null
     private var historyLoading: Job? = null
 
-    /** Loads the card and the price history of its first variant; a newer call cancels an older one. */
-    fun load(cardId: String) {
+    /**
+     * Loads the card and the price history of [variantId], or of its first variant if that has no price;
+     * a newer call cancels an older one.
+     */
+    fun load(cardId: String, variantId: String? = null) {
         loading?.cancel()
         historyLoading?.cancel()
         state = CardDetailsUiState()
@@ -51,7 +57,8 @@ class CardDetailsViewModel(private val api: Api) : ViewModel() {
             } catch (_: Exception) {
                 CardDetailsUiState(loadFailed = true)
             }
-            state.card?.marketVariants()?.firstOrNull()?.let { selectVariant(it.id) }
+            val variants = state.card?.marketVariants().orEmpty()
+            (variants.firstOrNull { it.id == variantId } ?: variants.firstOrNull())?.let { selectVariant(it.id) }
         }
     }
 
