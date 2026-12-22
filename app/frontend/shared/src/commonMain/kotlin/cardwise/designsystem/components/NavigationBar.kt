@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cardwise.designsystem.icons.CardwiseIcon
@@ -41,15 +40,12 @@ enum class MainTab(val label: StringResource, val icon: CardwiseIcon) {
 }
 
 /**
- * Floating bottom navigation bar.
- * It overlaps the content, so screens need about 110 dp of bottom padding.
- */
-/**
  * Height the floating bar takes up at the bottom of a screen, with its margins. Screens fill the whole
  * height and keep this much bottom padding, so their last item can be scrolled above the bar.
  */
 val NavBarSpace = 110.dp
 
+/** Floating bottom navigation bar. It overlaps the content, see [NavBarSpace]. */
 @Composable
 fun MainNavigationBar(
     selected: MainTab,
@@ -78,7 +74,8 @@ fun MainNavigationBar(
 private fun NavItem(tab: MainTab, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val colors = CardwiseTheme.colors
     val shape = RoundedCornerShape(21.dp)
-    val container by animateColorAsState(if (selected) colors.blueSoft else Color.Transparent)
+    // Fades the same colour out. Color.Transparent is see-through black and would flash dark on the way.
+    val container by animateColorAsState(colors.blueSoft.copy(alpha = if (selected) 1f else 0f))
     val content by animateColorAsState(if (selected) colors.blue else colors.navInactive)
     Column(
         modifier = modifier
