@@ -68,7 +68,6 @@ import cardwise.shared.generated.resources.details_history_error
 import cardwise.shared.generated.resources.details_no_history
 import cardwise.shared.generated.resources.details_no_price
 import cardwise.shared.generated.resources.details_price_source
-import cardwise.shared.generated.resources.details_price_source_dated
 import cardwise.shared.generated.resources.details_range_max
 import cardwise.shared.generated.resources.details_range_month
 import cardwise.shared.generated.resources.details_range_since
@@ -269,7 +268,6 @@ private fun MarketPanel(
 ) {
     val variant = card.marketVariants().firstOrNull { it.id == state.variantId }
     val price = variant?.trendPrice()
-    val date = variant?.priceDate()
     val points = state.history?.trendPoints(range).orEmpty()
     val change = priceChange(points)
     // "Max" says since when prices are stored: the oldest entry with a price (the list is newest first).
@@ -279,11 +277,7 @@ private fun MarketPanel(
         null
     }
     PricePanel(
-        label = if (date != null) {
-            stringResource(Res.string.details_price_source_dated, formatDate(date))
-        } else {
-            stringResource(Res.string.details_price_source)
-        },
+        label = stringResource(Res.string.details_price_source),
         // A missing price is never shown as 0 €.
         price = if (price != null) formatEuro(price) else stringResource(Res.string.details_no_price),
         trend = change?.let { formatPercent(it) },
@@ -344,6 +338,3 @@ private fun VariantPrices(variants: List<Variant>, selectedId: String?, onSelect
         }
     }
 }
-
-/** When Cardmarket last updated the price, or when it was fetched. */
-private fun Variant.priceDate(): String? = pricing?.cardmarket?.let { it.updated ?: it.fetchedAt }
