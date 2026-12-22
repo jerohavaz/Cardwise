@@ -1,5 +1,6 @@
 package cardwise.details
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cardwise.ApiBaseUrl
@@ -28,9 +32,12 @@ import cardwise.api.generated.models.Attack
 import cardwise.api.generated.models.CardResponse
 import cardwise.api.generated.models.Variant
 import cardwise.card.AddToCollectionSheet
-import cardwise.card.activeVariants
+import cardwise.card.PriceRange
 import cardwise.card.formatDate
 import cardwise.card.formatEuro
+import cardwise.card.formatPercent
+import cardwise.card.priceChange
+import cardwise.card.trendPoints
 import cardwise.card.trendPrice
 import cardwise.card.variantName
 import cardwise.designsystem.components.BackHeader
@@ -41,6 +48,7 @@ import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.EmptyState
 import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.Panel
+import cardwise.designsystem.components.PricePanel
 import cardwise.designsystem.components.SectionHeader
 import cardwise.designsystem.components.SegmentedControl
 import cardwise.designsystem.components.StickyActionBar
@@ -56,10 +64,15 @@ import cardwise.shared.generated.resources.details_fact_hp
 import cardwise.shared.generated.resources.details_fact_rarity
 import cardwise.shared.generated.resources.details_fact_set
 import cardwise.shared.generated.resources.details_fact_type
+import cardwise.shared.generated.resources.details_history_error
+import cardwise.shared.generated.resources.details_no_history
 import cardwise.shared.generated.resources.details_no_price
-import cardwise.shared.generated.resources.details_price_date
 import cardwise.shared.generated.resources.details_price_source
 import cardwise.shared.generated.resources.details_price_source_dated
+import cardwise.shared.generated.resources.details_range_max
+import cardwise.shared.generated.resources.details_range_month
+import cardwise.shared.generated.resources.details_range_since
+import cardwise.shared.generated.resources.details_range_week
 import cardwise.shared.generated.resources.details_tab_market
 import cardwise.shared.generated.resources.details_tab_overview
 import cardwise.shared.generated.resources.details_title
@@ -67,7 +80,7 @@ import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Card details: image and facts, attacks, Cardmarket prices per variant and adding it to the collection.
+ * Card details: image and facts, attacks, price history per variant and adding it to the collection.
  * [canAdd] is false when opened from the collection, where the card already is.
  */
 @Composable
@@ -75,6 +88,7 @@ fun CardDetailsScreen(viewModel: CardDetailsViewModel, cardId: String, canAdd: B
     val state = viewModel.state
     val card = state.card
     var tab by remember { mutableStateOf(0) }
+    var range by remember { mutableStateOf(PriceRange.Month) }
     var showAdd by remember { mutableStateOf(false) }
     LaunchedEffect(cardId) { viewModel.load(cardId) }
 
@@ -121,7 +135,12 @@ fun CardDetailsScreen(viewModel: CardDetailsViewModel, cardId: String, canAdd: B
                             item { Attacks(attacks) }
                         }
                     } else {
-                        item { Prices(card.activeVariants()) }
+                        item { MarketPanel(card, state, range, onSelectRange = { range = it }) }
+                        val variants = card.marketVariants()
+                        // With a single variant there is nothing to choose.
+                        if (variants.size > 1) {
+                            item { VariantPrices(variants, state.variantId, onSelect = viewModel::selectVariant) }
+                        }
                     }
                 }
             }
@@ -240,51 +259,86 @@ private fun Attacks(attacks: List<Attack>) {
     }
 }
 
-/**
- * Cardmarket trend price per variant; priced variants come first.
- * The date stands in the heading if all prices share it, otherwise below each price.
- */
+/** Price, change and chart of the selected variant in the selected [range]. */
 @Composable
-private fun Prices(variants: List<Variant>) {
+private fun MarketPanel(
+    card: CardResponse,
+    state: CardDetailsUiState,
+    range: PriceRange,
+    onSelectRange: (PriceRange) -> Unit,
+) {
+    val variant = card.marketVariants().firstOrNull { it.id == state.variantId }
+    val price = variant?.trendPrice()
+    val date = variant?.priceDate()
+    val points = state.history?.trendPoints(range).orEmpty()
+    val change = priceChange(points)
+    // "Max" says since when prices are stored: the oldest entry with a price (the list is newest first).
+    val since = if (range == PriceRange.Max && points.size >= 2) {
+        state.history?.lastOrNull { it.pricing.trend != null }?.fetchedAt
+    } else {
+        null
+    }
+    PricePanel(
+        label = if (date != null) {
+            stringResource(Res.string.details_price_source_dated, formatDate(date))
+        } else {
+            stringResource(Res.string.details_price_source)
+        },
+        // A missing price is never shown as 0 €.
+        price = if (price != null) formatEuro(price) else stringResource(Res.string.details_no_price),
+        trend = change?.let { formatPercent(it) },
+        trendPositive = (change ?: 0.0) >= 0,
+        points = points,
+        emptyText = when {
+            state.historyFailed -> stringResource(Res.string.details_history_error)
+            // Still loading: the chart area stays empty.
+            variant != null && state.history == null -> ""
+            else -> stringResource(Res.string.details_no_history)
+        },
+        ranges = listOf(
+            stringResource(Res.string.details_range_week),
+            stringResource(Res.string.details_range_month),
+            stringResource(Res.string.details_range_max),
+        ),
+        selectedRange = range.ordinal,
+        onSelectRange = { onSelectRange(PriceRange.entries[it]) },
+        rangeInfo = since?.let { stringResource(Res.string.details_range_since, formatDate(it)) },
+    )
+}
+
+/** One row per variant with its trend price; tapping a row shows its price history above. */
+@Composable
+private fun VariantPrices(variants: List<Variant>, selectedId: String?, onSelect: (String) -> Unit) {
     val colors = CardwiseTheme.colors
-    val sorted = variants.sortedBy { it.trendPrice() == null }
-    val dates = sorted.mapNotNull { it.priceDate() }.distinct()
-    val sharedDate = dates.singleOrNull()
-    Panel {
-        Text(
-            if (sharedDate != null) {
-                stringResource(Res.string.details_price_source_dated, formatDate(sharedDate))
-            } else {
-                stringResource(Res.string.details_price_source)
-            },
-            style = CardwiseTheme.typography.caption,
-            color = colors.muted,
-        )
-        sorted.forEach { variant ->
-            HorizontalDivider(color = colors.line, modifier = Modifier.padding(vertical = 10.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    val shape = CardwiseTheme.shapes.md
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        variants.forEach { variant ->
+            val selected = variant.id == selectedId
+            val textColor = if (selected) colors.surface else colors.text
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(shape)
+                    .background(if (selected) colors.blue else colors.surface2, shape)
+                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(variant.id) })
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text(
                     variantName(variant),
                     style = CardwiseTheme.typography.label,
-                    color = colors.text,
+                    color = textColor,
                     modifier = Modifier.weight(1f).padding(end = 12.dp),
                 )
-                Column(horizontalAlignment = Alignment.End) {
-                    val trend = variant.trendPrice()
-                    if (trend == null) {
-                        // A missing price is never shown as 0 €.
-                        Text(stringResource(Res.string.details_no_price), style = CardwiseTheme.typography.caption, color = colors.muted)
-                    } else {
-                        Text(formatEuro(trend), style = CardwiseTheme.typography.labelStrong, color = colors.text)
-                        val date = variant.priceDate()
-                        if (sharedDate == null && date != null) {
-                            Text(
-                                stringResource(Res.string.details_price_date, formatDate(date)),
-                                style = CardwiseTheme.typography.caption,
-                                color = colors.muted,
-                            )
-                        }
-                    }
+                val price = variant.trendPrice()
+                if (price == null) {
+                    Text(
+                        stringResource(Res.string.details_no_price),
+                        style = CardwiseTheme.typography.caption,
+                        color = if (selected) colors.surface else colors.muted,
+                    )
+                } else {
+                    Text(formatEuro(price), style = CardwiseTheme.typography.labelStrong, color = textColor)
                 }
             }
         }
