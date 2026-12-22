@@ -158,9 +158,14 @@
     <string name="details_fact_rarity">Seltenheit</string>
     <string name="details_attacks">Attacken</string>
     <string name="details_price_source">Cardmarket-Trend</string>
-    <string name="details_price_source_dated">Cardmarket-Trend · Stand %1$s</string>
-    <string name="details_price_date">Stand %1$s</string>
     <string name="details_no_price">Kein Preis verfügbar</string>
+    <string name="details_no_history">Noch kein Preisverlauf</string>
+    <string name="details_history_error">Preisverlauf nicht geladen</string>
+    <string name="details_range_week">1W</string>
+    <string name="details_range_month">1M</string>
+    <string name="details_range_max">Max</string>
+    <string name="details_range_since">seit %1$s</string>
+    <string name="details_owned">Deine · %1$d×</string>
     <string name="details_add">Zur Sammlung</string>
 
     <!-- Profil -->

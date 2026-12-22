@@ -15,6 +15,7 @@ import cardwise.api.generated.models.ClaimUsernameInputBody
 import cardwise.api.generated.models.EntryBody
 import cardwise.api.generated.models.Filters
 import cardwise.api.generated.models.GetMeOutputBody
+import cardwise.api.generated.models.PriceSnapshot
 import cardwise.api.generated.models.RefreshInputBody
 import cardwise.api.generated.models.Summary
 import cardwise.api.generated.models.VerifyInputBody
@@ -98,6 +99,10 @@ class Api(baseUrl: String, private val store: TokenStore) {
     /** Returns one catalog card with its variants and prices. */
     suspend fun card(id: String): CardResponse =
         catalog.getCatalogCard(id).body()
+
+    /** Returns the stored daily Cardmarket prices of a card variant for the last year, newest first. */
+    suspend fun priceHistory(cardId: String, variantId: String): List<PriceSnapshot> =
+        catalog.getCatalogPriceHistory(cardId, variantId = variantId, limit = 365).body()
 
     /** Returns the types and rarities found in the catalog. */
     suspend fun catalogFilters(): Filters =
