@@ -119,7 +119,11 @@ fun PriceChart(
         ShapeComponent(fill = Fill(colors.blue), shape = CircleShape, strokeFill = Fill(colors.surface), strokeThickness = 2.dp)
     }
     val marker = rememberDefaultCartesianMarker(
-        label = rememberTextComponent(style = TextStyle(color = colors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)),
+        // The date moves along a strip above the chart; the space below it keeps the top price label clear.
+        label = rememberTextComponent(
+            style = TextStyle(color = colors.muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+            margins = Insets(bottom = 10.dp),
+        ),
         valueFormatter = remember {
             DefaultCartesianMarker.ValueFormatter { context, targets ->
                 context.model.extraStore[LabelsKey][targets.first().x.toInt()]
