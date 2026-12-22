@@ -36,6 +36,7 @@ import cardwise.card.PriceRange
 import cardwise.card.formatDate
 import cardwise.card.formatEuro
 import cardwise.card.formatPercent
+import cardwise.card.formatShortDate
 import cardwise.card.inRange
 import cardwise.card.priceChange
 import cardwise.card.trendPrice
@@ -267,10 +268,13 @@ private fun MarketPanel(
     onSelectRange: (PriceRange) -> Unit,
 ) {
     val variant = card.marketVariants().firstOrNull { it.id == state.variantId }
-    val price = variant?.trendPrice()
     val snapshots = state.history?.inRange(range).orEmpty()
     val points = snapshots.mapNotNull { it.pricing.trend }
-    val change = priceChange(points)
+    // Point the user holds in the chart; a new range or variant starts without one.
+    var selected by remember(range, state.variantId) { mutableStateOf<Int?>(null) }
+    // While a point is held, the header shows its price and the change up to it.
+    val price = selected?.let { points.getOrNull(it) } ?: variant?.trendPrice()
+    val change = priceChange(selected?.let { points.take(it + 1) } ?: points)
     // "Max" says since when prices are stored.
     val since = if (range == PriceRange.Max && points.size >= 2) snapshots.first().fetchedAt else null
     PricePanel(
@@ -280,6 +284,9 @@ private fun MarketPanel(
         trend = change?.let { formatPercent(it) },
         trendPositive = (change ?: 0.0) >= 0,
         points = points,
+        labels = snapshots.map { formatShortDate(it.fetchedAt) },
+        formatValue = ::formatEuro,
+        onSelectPoint = { selected = it },
         emptyText = when {
             state.historyFailed -> stringResource(Res.string.details_history_error)
             // Still loading: the chart area stays empty.

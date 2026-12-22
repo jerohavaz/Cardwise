@@ -23,6 +23,9 @@ private fun amount(value: Double): String {
     return "$euros,${(cents % 100).toString().padStart(2, '0')}"
 }
 
+/** "2026-12-18T06:00:00Z" → "18.12." for chart labels. */
+fun formatShortDate(timestamp: String): String = formatDate(timestamp).take(6)
+
 /** "2026-12-18T06:00:00Z" → "18.12.2026"; anything else stays as it is. */
 fun formatDate(timestamp: String): String {
     val parts = timestamp.take(10).split('-')
