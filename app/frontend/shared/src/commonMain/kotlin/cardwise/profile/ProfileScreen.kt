@@ -20,6 +20,7 @@ import cardwise.designsystem.components.AvatarGradients
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.ConfirmSheet
+import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.ScreenHeader
 import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.shared.generated.resources.Res
@@ -37,7 +38,7 @@ fun ProfileScreen(username: String, email: String, onLogout: () -> Unit) {
     val colors = CardwiseTheme.colors
     var confirmLogout by remember { mutableStateOf(false) }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = NavBarSpace)) {
         ScreenHeader(
             eyebrow = stringResource(Res.string.profile_eyebrow),
             title = stringResource(Res.string.nav_profile),

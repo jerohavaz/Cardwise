@@ -37,6 +37,7 @@ import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.Chip
 import cardwise.designsystem.components.ChipRow
 import cardwise.designsystem.components.EmptyState
+import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.ScreenHeader
 import cardwise.designsystem.components.SearchField
 import cardwise.designsystem.components.SectionHeader
@@ -79,7 +80,7 @@ fun PokedexScreen(viewModel: PokedexViewModel, onOpenCard: (cardId: String) -> U
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = NavBarSpace),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

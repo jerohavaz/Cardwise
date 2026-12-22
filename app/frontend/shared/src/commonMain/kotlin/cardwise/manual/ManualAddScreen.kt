@@ -25,6 +25,7 @@ import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.Chip
 import cardwise.designsystem.components.ChipRow
 import cardwise.designsystem.components.EmptyState
+import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.SearchField
 import cardwise.designsystem.components.SectionHeader
 import cardwise.designsystem.icons.CardwiseIcon
@@ -54,7 +55,7 @@ fun ManualAddScreen(viewModel: ManualAddViewModel, onBack: () -> Unit, onOpenCar
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 16.dp),
+        contentPadding = PaddingValues(bottom = NavBarSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item { BackHeader(title = stringResource(Res.string.manual_title), onBack = onBack) }

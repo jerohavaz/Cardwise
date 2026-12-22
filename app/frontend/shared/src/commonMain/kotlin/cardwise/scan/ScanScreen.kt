@@ -48,6 +48,7 @@ import cardwise.designsystem.components.CardAspectRatio
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.EmptyState
 import cardwise.designsystem.components.InfoBanner
+import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.Panel
 import cardwise.designsystem.components.SectionHeader
 import cardwise.designsystem.icons.CardwiseIcon
@@ -185,7 +186,7 @@ fun ScanScreen(viewModel: ScanViewModel, onBack: () -> Unit, onManualAdd: () -> 
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = NavBarSpace),
         verticalArrangement = Arrangement.spacedBy(9.dp),
     ) {
         BackHeader(title = stringResource(Res.string.scan_title), onBack = onBack)
