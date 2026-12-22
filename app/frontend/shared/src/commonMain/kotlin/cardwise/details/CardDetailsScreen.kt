@@ -36,8 +36,8 @@ import cardwise.card.PriceRange
 import cardwise.card.formatDate
 import cardwise.card.formatEuro
 import cardwise.card.formatPercent
+import cardwise.card.inRange
 import cardwise.card.priceChange
-import cardwise.card.trendPoints
 import cardwise.card.trendPrice
 import cardwise.card.variantName
 import cardwise.designsystem.components.BackHeader
@@ -268,14 +268,11 @@ private fun MarketPanel(
 ) {
     val variant = card.marketVariants().firstOrNull { it.id == state.variantId }
     val price = variant?.trendPrice()
-    val points = state.history?.trendPoints(range).orEmpty()
+    val snapshots = state.history?.inRange(range).orEmpty()
+    val points = snapshots.mapNotNull { it.pricing.trend }
     val change = priceChange(points)
-    // "Max" says since when prices are stored: the oldest entry with a price (the list is newest first).
-    val since = if (range == PriceRange.Max && points.size >= 2) {
-        state.history?.lastOrNull { it.pricing.trend != null }?.fetchedAt
-    } else {
-        null
-    }
+    // "Max" says since when prices are stored.
+    val since = if (range == PriceRange.Max && points.size >= 2) snapshots.first().fetchedAt else null
     PricePanel(
         label = stringResource(Res.string.details_price_source),
         // A missing price is never shown as 0 €.

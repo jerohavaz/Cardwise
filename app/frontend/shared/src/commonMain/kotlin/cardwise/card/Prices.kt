@@ -35,14 +35,13 @@ fun Variant.trendPrice(): Double? = pricing?.cardmarket?.trend
 /** Periods of the price chart; [Max] shows all stored prices. */
 enum class PriceRange(val days: Int?) { Week(7), Month(30), Max(null) }
 
-/** Trend prices of the last [range], oldest first; days without a price are left out. */
+/** Snapshots of the last [range] that have a trend price, oldest first. */
 @OptIn(ExperimentalTime::class)
-fun List<PriceSnapshot>.trendPoints(range: PriceRange): List<Double> {
-    val days = range.days ?: return mapNotNull { it.pricing.trend }.reversed()
+fun List<PriceSnapshot>.inRange(range: PriceRange): List<PriceSnapshot> {
+    val priced = filter { it.pricing.trend != null }.reversed()
+    val days = range.days ?: return priced
     val start = Clock.System.now() - days.days
-    return filter { Instant.parse(it.fetchedAt) >= start }
-        .mapNotNull { it.pricing.trend }
-        .reversed()
+    return priced.filter { Instant.parse(it.fetchedAt) >= start }
 }
 
 /** Change from the first to the last price in percent, or null with fewer than two prices. */
