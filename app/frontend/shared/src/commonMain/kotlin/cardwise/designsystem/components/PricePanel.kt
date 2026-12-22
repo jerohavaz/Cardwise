@@ -193,6 +193,7 @@ fun PriceChart(
  * Market panel: label, price, change in the selected range, chart and range tabs.
  * While a point is marked ([onSelectPoint]) the caller shows its date, price and change in the header.
  * With fewer than two [points] the chart area shows [emptyText]; [rangeInfo] stands next to the tabs.
+ * [footer] is shown at the bottom of the panel, e.g. to choose what the chart shows.
  */
 @Composable
 fun PricePanel(
@@ -210,6 +211,7 @@ fun PricePanel(
     onSelectRange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     rangeInfo: String? = null,
+    footer: @Composable () -> Unit = {},
 ) {
     val colors = CardwiseTheme.colors
     Panel(modifier) {
@@ -246,6 +248,7 @@ fun PricePanel(
                 Text(rangeInfo, style = CardwiseTheme.typography.caption, color = colors.muted)
             }
         }
+        footer()
     }
 }
 

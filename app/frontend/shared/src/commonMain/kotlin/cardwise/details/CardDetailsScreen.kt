@@ -1,13 +1,16 @@
 package cardwise.details
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -135,11 +138,14 @@ fun CardDetailsScreen(viewModel: CardDetailsViewModel, cardId: String, canAdd: B
                             item { Attacks(attacks) }
                         }
                     } else {
-                        item { MarketPanel(card, state, range, onSelectRange = { range = it }) }
-                        val variants = card.marketVariants()
-                        // With a single variant there is nothing to choose.
-                        if (variants.size > 1) {
-                            item { VariantPrices(variants, state.variantId, onSelect = viewModel::selectVariant) }
+                        item {
+                            MarketPanel(
+                                card,
+                                state,
+                                range,
+                                onSelectRange = { range = it },
+                                onSelectVariant = viewModel::selectVariant,
+                            )
                         }
                     }
                 }
@@ -266,8 +272,10 @@ private fun MarketPanel(
     state: CardDetailsUiState,
     range: PriceRange,
     onSelectRange: (PriceRange) -> Unit,
+    onSelectVariant: (String) -> Unit,
 ) {
-    val variant = card.marketVariants().firstOrNull { it.id == state.variantId }
+    val variants = card.marketVariants()
+    val variant = variants.firstOrNull { it.id == state.variantId }
     val snapshots = state.history?.inRange(range).orEmpty()
     val points = snapshots.mapNotNull { it.pricing.trend }
     // Point the user holds in the chart; a new range or variant starts without one.
@@ -301,44 +309,50 @@ private fun MarketPanel(
         selectedRange = range.ordinal,
         onSelectRange = { onSelectRange(PriceRange.entries[it]) },
         rangeInfo = since?.let { stringResource(Res.string.details_range_since, formatDate(it)) },
+        footer = {
+            // With a single variant there is nothing to choose.
+            if (variants.size > 1) VariantTiles(variants, state.variantId, onSelectVariant)
+        },
     )
 }
 
-/** One row per variant with its trend price; tapping a row shows its price history above. */
+/** Two tiles per row, one per variant with its trend price; tapping a tile shows its price history. */
 @Composable
-private fun VariantPrices(variants: List<Variant>, selectedId: String?, onSelect: (String) -> Unit) {
+private fun VariantTiles(variants: List<Variant>, selectedId: String?, onSelect: (String) -> Unit) {
+    Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        variants.chunked(2).forEach { row ->
+            // Both tiles of a row get the height of the taller one.
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { variant ->
+                    VariantTile(variant, selected = variant.id == selectedId, onSelect, Modifier.weight(1f).fillMaxHeight())
+                }
+                // Keeps a single last tile at half width.
+                if (row.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun VariantTile(variant: Variant, selected: Boolean, onSelect: (String) -> Unit, modifier: Modifier) {
     val colors = CardwiseTheme.colors
     val shape = CardwiseTheme.shapes.md
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        variants.forEach { variant ->
-            val selected = variant.id == selectedId
-            val textColor = if (selected) colors.surface else colors.text
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(if (selected) colors.blue else colors.surface2, shape)
-                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(variant.id) })
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    variantName(variant),
-                    style = CardwiseTheme.typography.label,
-                    color = textColor,
-                    modifier = Modifier.weight(1f).padding(end = 12.dp),
-                )
-                val price = variant.trendPrice()
-                if (price == null) {
-                    Text(
-                        stringResource(Res.string.details_no_price),
-                        style = CardwiseTheme.typography.caption,
-                        color = if (selected) colors.surface else colors.muted,
-                    )
-                } else {
-                    Text(formatEuro(price), style = CardwiseTheme.typography.labelStrong, color = textColor)
-                }
-            }
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) colors.blue else colors.line, shape)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(variant.id) })
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(
+            variantName(variant),
+            style = CardwiseTheme.typography.caption,
+            color = if (selected) colors.blue else colors.muted,
+            maxLines = 1,
+        )
+        // Market variants always have a price.
+        variant.trendPrice()?.let {
+            Text(formatEuro(it), style = CardwiseTheme.typography.labelStrong, color = colors.text)
         }
     }
 }

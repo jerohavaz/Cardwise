@@ -72,5 +72,5 @@ class CardDetailsViewModel(private val api: Api) : ViewModel() {
     }
 }
 
-/** The card's variants for the market tab, those with a price first. */
-fun CardResponse.marketVariants(): List<Variant> = activeVariants().sortedBy { it.trendPrice() == null }
+/** The card's variants with a price; only these have a price history for the market tab. */
+fun CardResponse.marketVariants(): List<Variant> = activeVariants().filter { it.trendPrice() != null }
