@@ -35,8 +35,6 @@ import cardwise.api.generated.models.Summary
 import cardwise.card.CardThumbnail
 import cardwise.card.FilterSheet
 import cardwise.card.cardMeta
-import cardwise.card.formatDate
-import cardwise.card.formatEuro
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.CardwiseIconButton
@@ -53,6 +51,8 @@ import cardwise.designsystem.components.SectionHeader
 import cardwise.designsystem.components.StatCard
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
+import cardwise.format.formatDate
+import cardwise.format.formatEuro
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.collection_count
 import cardwise.shared.generated.resources.collection_count_more

@@ -27,6 +27,7 @@ import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.Panel
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
+import cardwise.format.formatEuro
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.details_add
 import cardwise.shared.generated.resources.details_no_price

@@ -33,10 +33,6 @@ import cardwise.api.generated.models.CardResponse
 import cardwise.api.generated.models.Variant
 import cardwise.card.AddToCollectionSheet
 import cardwise.card.PriceRange
-import cardwise.card.formatDate
-import cardwise.card.formatEuro
-import cardwise.card.formatPercent
-import cardwise.card.formatShortDate
 import cardwise.card.inRange
 import cardwise.card.priceChange
 import cardwise.card.trendPrice
@@ -55,6 +51,10 @@ import cardwise.designsystem.components.SegmentedControl
 import cardwise.designsystem.components.StickyActionBar
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
+import cardwise.format.formatDate
+import cardwise.format.formatEuro
+import cardwise.format.formatPercent
+import cardwise.format.formatShortDate
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.collection_error_message
 import cardwise.shared.generated.resources.collection_retry

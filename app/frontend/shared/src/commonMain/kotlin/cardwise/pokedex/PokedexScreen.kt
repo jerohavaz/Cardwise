@@ -28,7 +28,6 @@ import cardwise.api.generated.models.CardResponse
 import cardwise.card.AddToCollectionSheet
 import cardwise.card.FilterSheet
 import cardwise.card.activeVariants
-import cardwise.card.formatEuroRange
 import cardwise.card.trendPrice
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardArtwork
@@ -44,6 +43,7 @@ import cardwise.designsystem.components.SectionHeader
 import cardwise.designsystem.components.TileArtworkHeight
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
+import cardwise.format.formatEuroRange
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.collection_error_message
 import cardwise.shared.generated.resources.collection_filter_active_rarity
