@@ -11,13 +11,6 @@ import cardwise.designsystem.theme.CardwiseColorTheme
 /** A few representative components, used to compare the color themes side by side. */
 @Composable
 private fun ThemeShowcase(theme: CardwiseColorTheme) = PreviewContainer(theme) {
-    HeroBanner(
-        eyebrow = "Neue Kollektion",
-        title = "Entdecke das\nLumen-Set.",
-        text = "Ein Universum aus Farben, Licht und Formen.",
-        buttonText = "Set ansehen →",
-        onButtonClick = {},
-    )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CardTile("Auralith", "LV-001 · Lumen", "14,80 €", "Legendär", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
         CardTile("Embera", "FR-011 · Feralis", "8,90 €", "Häufig", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))

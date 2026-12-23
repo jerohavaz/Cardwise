@@ -9,6 +9,7 @@ import io.ktor.client.plugins.auth.Auth
 import io.ktor.client.plugins.auth.providers.BearerTokens
 import io.ktor.client.plugins.auth.providers.bearer
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 
@@ -47,6 +48,8 @@ internal fun createClient(baseUrl: String, store: TokenStore): HttpClient = Http
                     store.save(tokens)
                     BearerTokens(tokens.accessToken, tokens.refreshToken)
                 } catch (e: ClientRequestException) {
+                    // Other errors, e.g. 429 from the rate limit, say nothing about the token: keep the user signed in.
+                    if (e.response.status != HttpStatusCode.Unauthorized) throw e
                     // Refresh token is invalid or expired: the user is signed out.
                     store.clear()
                     null
