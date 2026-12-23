@@ -50,7 +50,7 @@ func TestCatalogOpenAPITypes(t *testing.T) {
 		t.Fatalf("OpenAPI endpoint returned %d: %s", rec.Code, rec.Body.String())
 	}
 	var spec struct {
-		Paths map[string]json.RawMessage `json:"paths"`
+		Paths      map[string]json.RawMessage `json:"paths"`
 		Components struct {
 			Schemas map[string]struct {
 				Properties map[string]json.RawMessage `json:"properties"`

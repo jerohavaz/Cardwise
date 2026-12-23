@@ -90,7 +90,10 @@ func RenderCode(purpose CodePurpose, code string, expiresInMinutes int) (Rendere
 
 // RenderEmailChanged creates the security notification for the old address.
 func RenderEmailChanged() (RenderedEmail, error) {
-	data := changedData{Subject: "Deine Cardwise-E-Mail-Adresse wurde geändert", ShowLogo: hasLogo()}
+	data := changedData{
+		Subject:  "Deine Cardwise-E-Mail-Adresse wurde geändert",
+		ShowLogo: hasLogo(),
+	}
 	return render(data.Subject, data.ShowLogo, changedHTML, changedText, "email-changed.txt", data)
 }
 
