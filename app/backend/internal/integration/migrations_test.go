@@ -30,6 +30,8 @@ func TestMigrationsIdempotent(t *testing.T) {
 		"refresh_sessions",
 		"email_change_requests",
 		"goose_identity_version",
+		"friendships",
+		"goose_social_version",
 	} {
 		var present bool
 		if err := pool.QueryRow(
