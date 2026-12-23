@@ -29,7 +29,6 @@ func TestMigrationsIdempotent(t *testing.T) {
 		"auth_challenges",
 		"refresh_sessions",
 		"email_change_requests",
-		"examples",
 		"goose_identity_version",
 		"goose_example_version",
 	} {

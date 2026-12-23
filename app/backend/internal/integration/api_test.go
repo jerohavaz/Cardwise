@@ -79,31 +79,6 @@ func TestAuthenticationHTTP(t *testing.T) {
 	}
 }
 
-func TestExampleRoutesRemoved(t *testing.T) {
-	f := setup(t)
-	_, r := f.signIn(testEmail)
-	before := f.count("SELECT count(*) FROM examples")
-
-	f.http(
-		http.MethodPost,
-		"/v1/examples",
-		map[string]string{"name": "Pikachu"},
-		r.AccessToken,
-		404,
-	)
-	f.http(
-		http.MethodGet,
-		"/v1/examples/123e4567-e89b-12d3-a456-426614174000",
-		nil,
-		r.AccessToken,
-		404,
-	)
-
-	if after := f.count("SELECT count(*) FROM examples"); after != before {
-		t.Fatal("removed example route modified the database")
-	}
-}
-
 type userResponse struct {
 	Email      string  `json:"email"`
 	Username   *string `json:"username"`
