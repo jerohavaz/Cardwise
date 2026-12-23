@@ -3,10 +3,10 @@
 <p style="margin:0 0 24px;font-size:17px;line-height:1.5;text-align:center;color:#51627c;">{{.Description}}</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
   <tr><td align="center" bgcolor="#e8f0ff" style="padding:24px 12px;background-color:#e8f0ff;border-radius:16px;">
-    <p style="margin:0 0 10px;font-size:13px;font-weight:600;line-height:1.4;color:#14264c;">Verification code</p>
+    <p style="margin:0 0 10px;font-size:13px;font-weight:600;line-height:1.4;color:#14264c;">Bestätigungscode</p>
     <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif;font-size:36px;font-weight:700;line-height:1.25;letter-spacing:5px;font-variant-numeric:tabular-nums;color:#266dff;">{{.Code}}</p>
   </td></tr>
 </table>
-<p style="margin:16px 0 28px;font-size:15px;line-height:1.5;text-align:center;color:#51627c;">This code expires in <strong style="color:#111e38;">{{.ExpiresInMinutes}} minutes.</strong></p>
-<p style="margin:0;font-size:15px;line-height:1.55;color:#51627c;">{{.Warning}} Never share this code with anyone.</p>
+<p style="margin:16px 0 28px;font-size:15px;line-height:1.5;text-align:center;color:#51627c;">Dieser Code ist <strong style="color:#111e38;">{{.ExpiresInMinutes}} {{if eq .ExpiresInMinutes 1}}Minute{{else}}Minuten{{end}}</strong> gültig.</p>
+<p style="margin:0;font-size:15px;line-height:1.55;color:#51627c;">{{.Warning}} Teile diesen Code niemals mit anderen.</p>
 {{end}}

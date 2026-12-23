@@ -74,7 +74,6 @@ internal/
 ├── config/         # Environment configuration
 ├── token/          # JWT signing and verification
 ├── logging/        # Structured logging
-├── example/        # Reference module
 └── integration/    # Integration tests
 migrations/         # Embedded Goose migrations
 traefik/            # Reverse proxy configuration
@@ -178,6 +177,18 @@ docker compose --profile production up -d --build
 docker compose logs -f certbot traefik
 curl -i https://YOUR_PUBLIC_IPV4/healthz
 ```
+
+Traefik applies separate rate limits per source IP (token bucket):
+
+| Route | Average per minute | Burst |
+| --- | ---: | ---: |
+| General API | 300 | 60 |
+| GET card images (low/high) and set logos | 1200 | 100 |
+| Authentication and email change | 30 | 10 |
+
+Image requests do not consume the general API bucket. Authentication retains both the general and the stricter authentication middleware. These are starting values; monitor HTTP 429 responses, storage/database load and request latency before raising them further.
+
+The example API module is no longer exposed. Its original Goose migration remains embedded to preserve existing migration history and stored data.
 
 Keep TLS verification enabled. Back up PostgreSQL, SeaweedFS, JWT keys and certificate volumes. Never use the development override or `docker compose down -v` in production.
 

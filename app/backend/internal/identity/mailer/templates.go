@@ -68,20 +68,20 @@ func RenderCode(purpose CodePurpose, code string, expiresInMinutes int) (Rendere
 	data := codeData{Code: code, ExpiresInMinutes: expiresInMinutes, ShowLogo: hasLogo()}
 	switch purpose {
 	case SignIn:
-		data.Subject = "Your Cardwise sign-in code"
-		data.Title = "Your sign-in code"
-		data.Description = "Enter this code in the Cardwise app to sign in or create your account."
-		data.Warning = "If you did not request this code, you can safely ignore this email."
+		data.Subject = "Dein Cardwise-Anmeldecode"
+		data.Title = "Dein Anmeldecode"
+		data.Description = "Gib diesen Code in der Cardwise-App ein, um dich anzumelden oder ein Konto zu erstellen."
+		data.Warning = "Falls du diesen Code nicht angefordert hast, kannst du diese E-Mail ignorieren."
 	case AuthorizeEmailChange:
-		data.Subject = "Confirm your Cardwise email change"
-		data.Title = "Confirm your email change"
-		data.Description = "Enter this code in the Cardwise app to authorize a change to your account’s email address."
-		data.Warning = "If you did not request this change, do not enter or share the code. Review your account security."
+		data.Subject = "Bestätige die Änderung deiner Cardwise-E-Mail-Adresse"
+		data.Title = "Bestätige die Änderung deiner E-Mail-Adresse"
+		data.Description = "Gib diesen Code in der Cardwise-App ein, um die Änderung der E-Mail-Adresse deines Kontos zu bestätigen."
+		data.Warning = "Falls du diese Änderung nicht angefordert hast, gib den Code nicht ein und teile ihn nicht. Überprüfe die Sicherheit deines Kontos."
 	case VerifyNewEmail:
-		data.Subject = "Verify your new Cardwise email address"
-		data.Title = "Verify your new email address"
-		data.Description = "Enter this code in the Cardwise app to confirm that this is your new sign-in email address."
-		data.Warning = "If you did not request this change, you can safely ignore this email."
+		data.Subject = "Bestätige deine neue Cardwise-E-Mail-Adresse"
+		data.Title = "Bestätige deine neue E-Mail-Adresse"
+		data.Description = "Gib diesen Code in der Cardwise-App ein, um deine neue E-Mail-Adresse für die Anmeldung zu bestätigen."
+		data.Warning = "Falls du diese Änderung nicht angefordert hast, kannst du diese E-Mail ignorieren."
 	default:
 		return RenderedEmail{}, fmt.Errorf("unknown code purpose: %q", purpose)
 	}
@@ -90,7 +90,10 @@ func RenderCode(purpose CodePurpose, code string, expiresInMinutes int) (Rendere
 
 // RenderEmailChanged creates the security notification for the old address.
 func RenderEmailChanged() (RenderedEmail, error) {
-	data := changedData{Subject: "Your Cardwise email address was changed", ShowLogo: hasLogo()}
+	data := changedData{
+		Subject:  "Deine Cardwise-E-Mail-Adresse wurde geändert",
+		ShowLogo: hasLogo(),
+	}
 	return render(data.Subject, data.ShowLogo, changedHTML, changedText, "email-changed.txt", data)
 }
 

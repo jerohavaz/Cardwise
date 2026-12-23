@@ -488,27 +488,6 @@
         ],
         "type": "object"
       },
-      "CreateInputBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "example": "https://example.com/schemas/CreateInputBody.json",
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "name": {
-            "maxLength": 120,
-            "minLength": 1,
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
-      },
       "EmailChangeCodeInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -705,31 +684,6 @@
             "type": "string"
           }
         },
-        "type": "object"
-      },
-      "ExampleBody": {
-        "additionalProperties": false,
-        "properties": {
-          "$schema": {
-            "description": "A URL to the JSON Schema for this object.",
-            "example": "https://example.com/schemas/ExampleBody.json",
-            "format": "uri",
-            "readOnly": true,
-            "type": "string"
-          },
-          "id": {
-            "description": "Generated example UUID",
-            "type": "string"
-          },
-          "name": {
-            "description": "Display name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
         "type": "object"
       },
       "Filters": {
@@ -2496,94 +2450,6 @@
         "tags": [
           "Collection"
         ]
-      }
-    },
-    "/v1/examples": {
-      "post": {
-        "operationId": "create-example",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateInputBody"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExampleBody"
-                }
-              }
-            },
-            "description": "Created"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Create an example"
-      }
-    },
-    "/v1/examples/{id}": {
-      "get": {
-        "operationId": "get-example",
-        "parameters": [
-          {
-            "description": "Example UUID",
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "description": "Example UUID",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExampleBody"
-                }
-              }
-            },
-            "description": "OK"
-          },
-          "default": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorModel"
-                }
-              }
-            },
-            "description": "Error"
-          }
-        },
-        "security": [
-          {
-            "BearerAuth": []
-          }
-        ],
-        "summary": "Get an example by UUID"
       }
     },
     "/v1/users/me": {
