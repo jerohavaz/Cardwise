@@ -55,7 +55,7 @@ fun variantName(variant: Variant): String {
         else -> variant.type.replaceFirstChar { it.uppercase() }
     }
     // Every card comes in the standard size, so only other sizes (Jumbo) are worth showing.
-    val size = variant.propertySize?.takeIf { it != "Standard" }
+    val size = variant.propertySize?.takeIf { !it.equals("Standard", ignoreCase = true) }
     val extras = listOfNotNull(variant.subtype, variant.foil, size) + variant.stamps.orEmpty()
     return (listOf(type) + extras.filter { it.isNotBlank() }).joinToString(" · ")
 }

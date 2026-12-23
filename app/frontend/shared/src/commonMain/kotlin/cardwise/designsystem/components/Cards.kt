@@ -37,6 +37,7 @@ import org.jetbrains.compose.resources.stringResource
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.card_details
 import cardwise.shared.generated.resources.card_add_to_collection
+import cardwise.shared.generated.resources.card_remove
 
 /** Aspect ratio of a real trading card (63 × 88 mm). */
 const val CardAspectRatio = 63f / 88f
@@ -168,6 +169,7 @@ fun CollectionItemRow(
             CardwiseBadge(price, modifier = Modifier.padding(top = 10.dp))
         }
         Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val removeLabel = stringResource(Res.string.card_remove, name)
             // min = 0: "−" at 1 reports 0, which the screen turns into "remove?". The backend allows up to 9999.
             Stepper(value = quantity, onValueChange = onQuantityChange, min = 0, max = 9999)
             Box(
@@ -175,10 +177,10 @@ fun CollectionItemRow(
                     .height(32.dp)
                     .width(30.dp)
                     .clip(CardwiseTheme.shapes.sm)
-                    .clickable(onClickLabel = "$name entfernen", onClick = onRemove),
+                    .clickable(onClickLabel = removeLabel, onClick = onRemove),
                 contentAlignment = Alignment.Center,
             ) {
-                IconImage(CardwiseIcon.Trash, tint = colors.dangerIcon, size = 16.dp, contentDescription = "$name entfernen")
+                IconImage(CardwiseIcon.Trash, tint = colors.dangerIcon, size = 16.dp, contentDescription = removeLabel)
             }
         }
     }
