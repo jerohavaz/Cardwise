@@ -6,8 +6,6 @@ import (
 	mw "cardwise/backend/internal/api/middleware"
 	cataloghttp "cardwise/backend/internal/catalog/http"
 	catalogservice "cardwise/backend/internal/catalog/service"
-	examplehttp "cardwise/backend/internal/example/http"
-	exampleservice "cardwise/backend/internal/example/service"
 	identityhttp "cardwise/backend/internal/identity/http"
 	identityservice "cardwise/backend/internal/identity/service"
 	inventoryhttp "cardwise/backend/internal/inventory/http"
@@ -21,7 +19,6 @@ import (
 )
 
 func Router(
-	exampleService *exampleservice.Service,
 	identityService *identityservice.Service,
 	verifier *token.Verifier,
 	logger *zap.Logger,
@@ -58,7 +55,6 @@ func Router(
 
 	h := humachi.New(r, cfg)
 
-	examplehttp.Register(h, exampleService, logger)
 	identityhttp.Register(h, identityService, logger)
 	cataloghttp.Register(h, r, catalogService, logger)
 	inventoryhttp.Register(h, inventoryService, logger)

@@ -2,10 +2,10 @@ Cardwise — {{.Title}}
 
 {{.Description}}
 
-Verification code: {{.Code}}
+Bestätigungscode: {{.Code}}
 
-This code expires in {{.ExpiresInMinutes}} minutes.
+Dieser Code ist {{.ExpiresInMinutes}} {{if eq .ExpiresInMinutes 1}}Minute{{else}}Minuten{{end}} gültig.
 
-{{.Warning}} Never share this code with anyone.
+{{.Warning}} Teile diesen Code niemals mit anderen.
 
-Cardwise — This is an automated email.
+Cardwise — Dies ist eine automatisch versendete E-Mail.

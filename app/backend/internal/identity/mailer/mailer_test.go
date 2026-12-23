@@ -148,21 +148,65 @@ func TestDevelopmentMailerRejectsInvalidInput(t *testing.T) {
 }
 
 func TestRenderCodes(t *testing.T) {
-	for _, purpose := range []CodePurpose{SignIn, AuthorizeEmailChange, VerifyNewEmail} {
-		t.Run(string(purpose), func(t *testing.T) {
-			msg, err := RenderCode(purpose, "004281", 10)
+	cases := []struct {
+		purpose CodePurpose
+		subject string
+		warning string
+	}{
+		{SignIn, "Dein Cardwise-Anmeldecode", "Falls du diesen Code nicht angefordert hast"},
+		{
+			AuthorizeEmailChange,
+			"Bestätige die Änderung deiner Cardwise-E-Mail-Adresse",
+			"Überprüfe die Sicherheit deines Kontos.",
+		},
+		{
+			VerifyNewEmail,
+			"Bestätige deine neue Cardwise-E-Mail-Adresse",
+			"Falls du diese Änderung nicht angefordert hast",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.purpose), func(t *testing.T) {
+			msg, err := RenderCode(tc.purpose, "004281", 10)
 			if err != nil {
 				t.Fatal(err)
 			}
+			if msg.Subject != tc.subject {
+				t.Errorf("subject = %q, want %q", msg.Subject, tc.subject)
+			}
 			for _, body := range []string{msg.HTML, msg.Text} {
-				if !strings.Contains(body, "004281") || !strings.Contains(body, "10 minutes") {
-					t.Fatal("missing code or expiry")
+				for _, expected := range []string{
+					"004281",
+					"Bestätigungscode",
+					"10 Minuten",
+					tc.warning,
+					"Teile diesen Code niemals mit anderen.",
+					"Dies ist eine automatisch versendete E-Mail.",
+				} {
+					if !strings.Contains(body, expected) {
+						t.Errorf("missing localized content %q", expected)
+					}
 				}
+			}
+			if !strings.Contains(msg.HTML, `lang="de"`) {
+				t.Error("missing German HTML language")
 			}
 			if strings.Contains(msg.HTML, "ZgotmplZ") {
 				t.Fatal("invalid HTML URL")
 			}
 		})
+	}
+}
+
+func TestRenderCodeSingularExpiry(t *testing.T) {
+	msg, err := RenderCode(SignIn, "004281", 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, body := range []string{msg.HTML, msg.Text} {
+		if !strings.Contains(body, "1 Minute") || strings.Contains(body, "1 Minuten") {
+			t.Error("incorrect singular expiry")
+		}
 	}
 }
 
@@ -180,9 +224,16 @@ func TestEmailChanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if msg.Subject != "Deine Cardwise-E-Mail-Adresse wurde geändert" {
+		t.Errorf("unexpected subject: %q", msg.Subject)
+	}
+	if !strings.Contains(msg.HTML, `lang="de"`) {
+		t.Error("missing German HTML language")
+	}
 	for _, body := range []string{msg.HTML, msg.Text} {
-		if !strings.Contains(body, "email address was changed") ||
-			!strings.Contains(body, "secure your email account") {
+		if !strings.Contains(body, "Deine E-Mail-Adresse wurde geändert") ||
+			!strings.Contains(body, "Sichere umgehend dein E-Mail-Konto") ||
+			!strings.Contains(body, "Dies ist eine automatisch versendete E-Mail.") {
 			t.Fatal("missing security notification")
 		}
 		if strings.Contains(body, "mailto:") || strings.Contains(body, "Cardwise support") {

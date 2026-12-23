@@ -1,10 +1,10 @@
-Cardwise — Your email address was changed
+Cardwise — Deine E-Mail-Adresse wurde geändert
 
-The sign-in email address associated with your Cardwise account has been changed. Your previous email address can no longer be used to sign in.
+Die E-Mail-Adresse für die Anmeldung bei deinem Cardwise-Konto wurde geändert. Mit deiner bisherigen E-Mail-Adresse kannst du dich nicht mehr anmelden.
 
-If you made this change, no further action is required.
+Wenn du diese Änderung selbst vorgenommen hast, musst du nichts weiter tun.
 
-Didn't make this change?
-Immediately secure your email account and review its recent sign-in activity.
+Hast du diese Änderung nicht vorgenommen?
+Sichere umgehend dein E-Mail-Konto und überprüfe die letzten Anmeldeaktivitäten.
 
-Cardwise — This is an automated email.
+Cardwise — Dies ist eine automatisch versendete E-Mail.

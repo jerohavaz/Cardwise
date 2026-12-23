@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	identity "cardwise/backend/internal/identity/service"
@@ -32,14 +31,17 @@ func TestAuthenticationHTTP(t *testing.T) {
 		"/v1/users/me/email-change",
 		"/v1/users/me/email-change/authorize",
 		"/v1/users/me/email-change/confirm",
-		"/v1/examples",
-		"/v1/examples/{id}",
 	} {
 		if _, ok := spec.Paths[path]; !ok {
 			t.Errorf("missing path %s", path)
 		}
 	}
-	for _, path := range []string{"/v1/auth/login", "/v1/auth/register"} {
+	for _, path := range []string{
+		"/v1/auth/login",
+		"/v1/auth/register",
+		"/v1/examples",
+		"/v1/examples/{id}",
+	} {
 		if _, ok := spec.Paths[path]; ok {
 			t.Errorf("obsolete route %s", path)
 		}
@@ -72,40 +74,23 @@ func TestAuthenticationHTTP(t *testing.T) {
 		"/v1/users/me/email-change",
 		"/v1/users/me/email-change/authorize",
 		"/v1/users/me/email-change/confirm",
-		"/v1/examples",
 	} {
 		f.http(http.MethodPost, path, nil, "", 401)
 	}
 }
 
-func TestExampleHTTP(t *testing.T) {
+func TestExampleRoutesRemoved(t *testing.T) {
 	f := setup(t)
 	_, r := f.signIn(testEmail)
-	type exampleResponse struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
-	}
-	e := decode[exampleResponse](
-		t,
-		f.http(
-			http.MethodPost,
-			"/v1/examples",
-			map[string]string{"name": "  Pikachu  "},
-			r.AccessToken,
-			201,
-		),
+	before := f.count("SELECT count(*) FROM examples")
+
+	f.http(
+		http.MethodPost,
+		"/v1/examples",
+		map[string]string{"name": "Pikachu"},
+		r.AccessToken,
+		404,
 	)
-	if e.ID == "" || e.Name != "Pikachu" {
-		t.Fatal("invalid example response")
-	}
-	got := decode[exampleResponse](
-		t,
-		f.http(http.MethodGet, "/v1/examples/"+e.ID, nil, r.AccessToken, 200),
-	)
-	if got != e {
-		t.Fatal("example did not persist")
-	}
-	f.http(http.MethodGet, "/v1/examples/not-a-uuid", nil, r.AccessToken, 400)
 	f.http(
 		http.MethodGet,
 		"/v1/examples/123e4567-e89b-12d3-a456-426614174000",
@@ -113,21 +98,10 @@ func TestExampleHTTP(t *testing.T) {
 		r.AccessToken,
 		404,
 	)
-	f.http(http.MethodPost, "/v1/examples", map[string]string{"name": "  "}, r.AccessToken, 400)
-	f.http(
-		http.MethodPost,
-		"/v1/examples",
-		map[string]string{"name": strings.Repeat("é", 120)},
-		r.AccessToken,
-		201,
-	)
-	f.http(
-		http.MethodPost,
-		"/v1/examples",
-		map[string]string{"name": strings.Repeat("é", 121)},
-		r.AccessToken,
-		422,
-	)
+
+	if after := f.count("SELECT count(*) FROM examples"); after != before {
+		t.Fatal("removed example route modified the database")
+	}
 }
 
 type userResponse struct {

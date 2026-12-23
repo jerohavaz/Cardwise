@@ -15,7 +15,6 @@ import (
 	catalogservice "cardwise/backend/internal/catalog/service"
 	catalogstore "cardwise/backend/internal/catalog/store"
 	db "cardwise/backend/internal/database/generated"
-	exampleservice "cardwise/backend/internal/example/service"
 	identity "cardwise/backend/internal/identity/service"
 	identitystore "cardwise/backend/internal/identity/store"
 	inventoryservice "cardwise/backend/internal/inventory/service"
@@ -160,7 +159,6 @@ func setup(t *testing.T) *fixture {
 		signer: controlled,
 		cfg:    cfg,
 		router: api.Router(
-			exampleservice.New(db.New(pool)),
 			svc,
 			verifier,
 			logger,

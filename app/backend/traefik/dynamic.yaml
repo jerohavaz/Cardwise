@@ -21,6 +21,15 @@ http:
       middlewares: [security-headers, api-rate, body-limit]
       tls: {}
 
+    # Exact, read-only catalog asset routes use their own rate-limit bucket.
+    images:
+      rule: 'Host(`{{ env "API_IP" }}`) && Method(`GET`) && (PathRegexp(`^/v1/catalog/cards/[^/]+/image/(low|high)$`) || PathRegexp(`^/v1/catalog/sets/[^/]+/logo$`))'
+      entryPoints: [websecure]
+      priority: 50
+      service: backend
+      middlewares: [security-headers, image-rate, body-limit]
+      tls: {}
+
     auth:
       rule: 'Host(`{{ env "API_IP" }}`) && (PathPrefix(`/v1/auth/`) || Path(`/v1/users/me/email-change`) || PathPrefix(`/v1/users/me/email-change/`))'
       entryPoints: [websecure]
@@ -49,9 +58,15 @@ http:
 
     api-rate:
       rateLimit:
-        average: 120
+        average: 300
         period: 1m
-        burst: 30
+        burst: 60
+
+    image-rate:
+      rateLimit:
+        average: 1200
+        period: 1m
+        burst: 100
 
     auth-rate:
       rateLimit:
