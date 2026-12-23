@@ -116,7 +116,9 @@ class PokedexViewModel(private val api: Api) : ViewModel() {
                 offset = state.cards.size,
                 limit = PageSize,
             )
-            state = state.copy(cards = state.cards + page, endReached = page.size < PageSize, isLoading = false)
+            // The catalog can shift between two pages; a card listed twice would crash the grid, whose keys are the ids.
+            val cards = (state.cards + page).distinctBy { it.id }
+            state = state.copy(cards = cards, endReached = page.size < PageSize, isLoading = false)
         } catch (e: CancellationException) {
             // Only a newer search cancels, and it sets its own state.
             throw e
