@@ -152,6 +152,32 @@ object AvatarGradients {
     val Lilac = listOf(Color(0xFFC9B2FF), Color(0xFF7A5CE0))
 }
 
+/**
+ * Row for a person, e.g. a friend, a friend request or a search result:
+ * avatar, name, subtitle and an optional action on the right.
+ */
+@Composable
+fun PersonRow(
+    name: String,
+    subtitle: String,
+    avatar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    val colors = CardwiseTheme.colors
+    Panel(modifier, contentPadding = 12.dp, onClick = onClick) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            avatar()
+            Column(Modifier.weight(1f)) {
+                Text(name, style = CardwiseTheme.typography.labelStrong, color = colors.text)
+                Text(subtitle, style = CardwiseTheme.typography.caption, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
+            }
+            trailing?.invoke()
+        }
+    }
+}
+
 /** Empty state, e.g. when a list has no items. */
 @Composable
 fun EmptyState(
@@ -203,5 +229,18 @@ private fun SurfacesPreview() = PreviewContainer {
         ValueRow("Letzter beobachteter Preis", "14,80 €", subtitle = "Simulierter Richtwert")
     }
     Avatar("MC", online = true)
+    PersonRow(
+        name = "Mira Chen",
+        subtitle = "@miracollects",
+        avatar = { Avatar("MC") },
+        onClick = {},
+        trailing = { CircleIconButton(CardwiseIcon.ChevronRight, onClick = {}, contentDescription = null) },
+    )
+    PersonRow(
+        name = "Lina Roth",
+        subtitle = "@linaverse",
+        avatar = { Avatar("LR", gradient = AvatarGradients.Lilac) },
+        trailing = { CardwiseButton("Anfrage senden", onClick = {}, variant = ButtonVariant.Soft, icon = CardwiseIcon.Plus) },
+    )
     EmptyState(CardwiseIcon.Search, "Keine Karten gefunden", "Passe deine Suche oder die Filter an.")
 }
