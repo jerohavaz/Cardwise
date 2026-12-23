@@ -4,6 +4,7 @@
     <!-- Navigation -->
     <string name="nav_pokedex">Pokédex</string>
     <string name="nav_collection">Sammlung</string>
+    <string name="nav_friends">Freunde</string>
     <string name="nav_profile">Profil</string>
 
     <!-- Aktionen -->
@@ -162,6 +163,15 @@
     <string name="details_range_since">seit %1$s</string>
     <string name="details_owned">Deine · %1$d×</string>
     <string name="details_add">Zur Sammlung</string>
+
+    <!-- Freunde -->
+    <string name="friends_eyebrow">Cardwise / Freunde</string>
+    <string name="friends_subtitle">Zusammen macht Sammeln mehr Spaß.</string>
+    <string name="friends_search_placeholder">Name oder Benutzername</string>
+    <string name="friends_view_mine">Meine Freunde</string>
+    <string name="friends_view_discover">Entdecken</string>
+    <string name="friends_empty_title">Keine Freunde gefunden</string>
+    <string name="friends_empty_message">Versuche einen anderen Suchbegriff oder wechsle die Ansicht.</string>
 
     <!-- Profil -->
     <string name="profile_eyebrow">Cardwise / Profil</string>
