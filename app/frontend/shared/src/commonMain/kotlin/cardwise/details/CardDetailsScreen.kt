@@ -120,7 +120,7 @@ fun CardDetailsScreen(
                         action = {
                             CardwiseButton(
                                 text = stringResource(Res.string.collection_retry),
-                                onClick = { viewModel.load(cardId) },
+                                onClick = { viewModel.load(cardId, owned?.variantId) },
                                 variant = ButtonVariant.Soft,
                             )
                         },
