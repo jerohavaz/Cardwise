@@ -18,7 +18,7 @@ func UserID(ctx context.Context) (uuid.UUID, bool) {
 	return id, ok && id != uuid.Nil
 }
 
-func Authenticate(verifier *token.Verifier) func(http.Handler) http.Handler {
+func Authenticate(verifier *token.Verifier, docsEnabled bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(
 			w http.ResponseWriter,
@@ -27,6 +27,16 @@ func Authenticate(verifier *token.Verifier) func(http.Handler) http.Handler {
 			if strings.HasPrefix(r.URL.Path, "/v1/auth/") ||
 				strings.HasPrefix(r.URL.Path, "/v1/users/me") {
 				w.Header().Set("Cache-Control", "no-store")
+			}
+			if isDocumentationPath(r.URL.Path) {
+				if !docsEnabled {
+					http.NotFound(w, r)
+					return
+				}
+				if r.Method == http.MethodGet || r.Method == http.MethodHead {
+					next.ServeHTTP(w, r)
+					return
+				}
 			}
 			if isPublic(r) {
 				next.ServeHTTP(w, r)
@@ -64,21 +74,47 @@ func Authenticate(verifier *token.Verifier) func(http.Handler) http.Handler {
 	}
 }
 
+// isDocumentationPath matches only Huma's documentation and schema routes.
+func isDocumentationPath(path string) bool {
+	switch path {
+	case "/docs", "/schemas", "/openapi.json", "/openapi.yaml",
+		"/openapi-3.0.json", "/openapi-3.0.yaml":
+		return true
+	}
+	return strings.HasPrefix(path, "/docs/") || strings.HasPrefix(path, "/schemas/")
+}
+
 func isPublic(r *http.Request) bool {
 	path := r.URL.Path
 
 	if r.Method == http.MethodGet {
 		switch path {
-		case "/healthz",
-			"/docs",
-			"/openapi.json",
-			"/openapi.yaml":
+		case "/healthz":
 			return true
 		}
 
-		// Huma's Swagger UI may request additional assets.
-		if strings.HasPrefix(path, "/docs/") {
-			return true
+		// Allow public catalog set logos and card images.
+		if strings.HasPrefix(path, "/v1/catalog/sets/") {
+			parts := strings.Split(strings.TrimPrefix(path, "/v1/catalog/sets/"), "/")
+			if len(parts) == 2 && parts[1] == "logo" {
+				if _, err := uuid.Parse(parts[0]); err == nil {
+					return true
+				}
+			}
+		}
+
+		const prefix = "/v1/catalog/cards/"
+
+		if strings.HasPrefix(path, prefix) {
+			parts := strings.Split(strings.TrimPrefix(path, prefix), "/")
+
+			if len(parts) == 3 &&
+				parts[1] == "image" &&
+				(parts[2] == "low" || parts[2] == "high") {
+				if _, err := uuid.Parse(parts[0]); err == nil {
+					return true
+				}
+			}
 		}
 	}
 

@@ -1,0 +1,93 @@
+http:
+  routers:
+    acme-challenge:
+      rule: 'Host(`{{ env "API_IP" }}`) && PathPrefix(`/.well-known/acme-challenge/`)'
+      entryPoints: [web]
+      priority: 100
+      service: certbot
+
+    http-redirect:
+      rule: 'Host(`{{ env "API_IP" }}`)'
+      entryPoints: [web]
+      priority: 10
+      service: backend
+      middlewares: [https-redirect]
+
+    api:
+      rule: 'Host(`{{ env "API_IP" }}`)'
+      entryPoints: [websecure]
+      priority: 10
+      service: backend
+      middlewares: [security-headers, api-rate, body-limit]
+      tls: {}
+
+    # Exact, read-only catalog asset routes use their own rate-limit bucket.
+    images:
+      rule: 'Host(`{{ env "API_IP" }}`) && Method(`GET`) && (PathRegexp(`^/v1/catalog/cards/[^/]+/image/(low|high)$`) || PathRegexp(`^/v1/catalog/sets/[^/]+/logo$`))'
+      entryPoints: [websecure]
+      priority: 50
+      service: backend
+      middlewares: [security-headers, image-rate, body-limit]
+      tls: {}
+
+    auth:
+      rule: 'Host(`{{ env "API_IP" }}`) && (PathPrefix(`/v1/auth/`) || Path(`/v1/users/me/email-change`) || PathPrefix(`/v1/users/me/email-change/`))'
+      entryPoints: [websecure]
+      priority: 100
+      service: backend
+      middlewares: [security-headers, api-rate, auth-rate, body-limit]
+      tls: {}
+
+  services:
+    certbot:
+      loadBalancer:
+        servers:
+          - url: http://certbot:8080
+
+    backend:
+      loadBalancer:
+        servers:
+          - url: http://backend:8080
+
+  middlewares:
+    https-redirect:
+      redirectScheme:
+        scheme: https
+        port: "443"
+        permanent: true
+
+    api-rate:
+      rateLimit:
+        average: 300
+        period: 1m
+        burst: 60
+
+    image-rate:
+      rateLimit:
+        average: 1200
+        period: 1m
+        burst: 100
+
+    auth-rate:
+      rateLimit:
+        average: 30
+        period: 1m
+        burst: 10
+
+    body-limit:
+      buffering:
+        maxRequestBodyBytes: 2097152
+        memRequestBodyBytes: 262144
+
+    security-headers:
+      headers:
+        stsSeconds: 31536000
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: no-referrer
+
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+      sniStrict: false

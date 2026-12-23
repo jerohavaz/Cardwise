@@ -11,8 +11,9 @@ import (
 
 type Config struct {
 	// Application
-	AppEnv   AppEnv
-	HTTPAddr string
+	AppEnv      AppEnv
+	HTTPAddr    string
+	DocsEnabled bool
 
 	// Database
 	DatabaseURL string
@@ -32,6 +33,11 @@ type Config struct {
 
 func LoadServe() (Config, error) {
 	appEnv, err := LoadAppEnv()
+	if err != nil {
+		return Config{}, err
+	}
+
+	docsEnabled, err := BoolEnv("API_DOCS_ENABLED", appEnv.IsDevelopment())
 	if err != nil {
 		return Config{}, err
 	}
@@ -60,8 +66,9 @@ func LoadServe() (Config, error) {
 	}
 
 	cfg := Config{
-		AppEnv:   appEnv,
-		HTTPAddr: Env("HTTP_ADDR", ":8080"),
+		AppEnv:      appEnv,
+		HTTPAddr:    Env("HTTP_ADDR", ":8080"),
+		DocsEnabled: docsEnabled,
 
 		DatabaseURL: databaseURL,
 

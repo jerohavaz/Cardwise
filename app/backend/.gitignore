@@ -5,3 +5,6 @@
 coverage.out
 *.test
 bin/
+
+catalog-seed*.tar.gz
+catalog-seed*.sha256

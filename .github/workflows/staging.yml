@@ -1,0 +1,105 @@
+name: Staging deployment
+
+on:
+  push:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cardhub-staging
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: staging
+    env:
+      API_IP: ${{ vars.API_IP }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Deploy backend over SSH
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_PORT: ${{ vars.SSH_PORT || '22' }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          SSH_DEPLOY_PATH: ${{ vars.SSH_DEPLOY_PATH }}
+          COMPOSE_ENV: ${{ secrets.COMPOSE_ENV }}
+          COMPOSE_PROJECT_NAME: ${{ vars.COMPOSE_PROJECT_NAME || 'cardwise-staging' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${SSH_HOST:?required}" "${SSH_USER:?required}" "${SSH_PRIVATE_KEY:?required}" \
+            "${SSH_KNOWN_HOSTS:?required}" "${SSH_DEPLOY_PATH:?required}" \
+            "${COMPOSE_ENV:?required}" "${API_IP:?required}"
+
+          # Restrict interpolated values before constructing remote shell commands.
+          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$SSH_USER" =~ ^[a-zA-Z_][a-zA-Z0-9_-]*$ ]]
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ "$SSH_DEPLOY_PATH" =~ ^/[a-zA-Z0-9_./-]+$ ]]
+          [[ "$SSH_DEPLOY_PATH" != / && "$SSH_DEPLOY_PATH" != */../* && "$SSH_DEPLOY_PATH" != */.. ]]
+          [[ "$COMPOSE_PROJECT_NAME" =~ ^[a-z0-9][a-z0-9_-]*$ ]]
+          [[ "$GITHUB_SHA" =~ ^[a-f0-9]{40}$ ]]
+          python3 -c 'import ipaddress, os; assert ipaddress.IPv4Address(os.environ["API_IP"]).is_global'
+
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          ssh_cmd=(ssh -F /dev/null -p "$SSH_PORT" -i "$ssh_dir/key"
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts"
+            -o ConnectTimeout=15 -o ServerAliveInterval=30 -o ServerAliveCountMax=3
+            "$SSH_USER@$SSH_HOST")
+
+          # Transfer only tracked backend files from the exact commit.
+          release="$SSH_DEPLOY_PATH/releases/$GITHUB_SHA"
+          "${ssh_cmd[@]}" "umask 077; mkdir -p '$release'"
+          git archive "$GITHUB_SHA:app/backend" | \
+            "${ssh_cmd[@]}" "tar -xf - -C '$release'"
+
+          # Compose reads dotenv syntax directly; never source secrets as shell code.
+          # The public staging environment intentionally uses production app/TLS settings.
+          {
+            printf '%s\n' "$COMPOSE_ENV"
+            printf '\nAPP_ENV=production\nAPI_IP=%s\nACME_STAGING=false\n' "$API_IP"
+          } | "${ssh_cmd[@]}" "umask 077; cat > '$SSH_DEPLOY_PATH/.env.tmp' && mv -f '$SSH_DEPLOY_PATH/.env.tmp' '$SSH_DEPLOY_PATH/.env'"
+
+          # Stable project name preserves database, JWT keys and certificate volumes
+          # across releases. Build on the server; no repository credentials needed there.
+          "${ssh_cmd[@]}" bash -se -- "$release" "$SSH_DEPLOY_PATH" "$COMPOSE_PROJECT_NAME" <<'REMOTE'
+          set -euo pipefail
+          cd "$1"
+          compose=(docker compose --project-name "$3" --env-file "$2/.env" --profile production)
+          "${compose[@]}" config --quiet
+          "${compose[@]}" up --build -d --force-recreate backend traefik certbot
+          "${compose[@]}" ps
+          REMOTE
+
+      - name: Verify public HTTPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..60}; do
+            if curl --fail --silent --show-error --connect-timeout 5 --max-time 10 \
+              "https://$API_IP/healthz" >/dev/null; then
+              echo "Staging backend is healthy over trusted HTTPS."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Staging HTTPS health check failed. Inspect Traefik and Certbot logs on the server."
+          exit 1

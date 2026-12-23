@@ -1,0 +1,26 @@
+name: Branch policy
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate source branch
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Enforce dev to main
+        env:
+          HEAD_BRANCH: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+        run: |
+          if [[ "$HEAD_BRANCH" != "dev" || "$HEAD_REPO" != "$BASE_REPO" ]]; then
+            echo "::error::Only dev may merge into main."
+            exit 1
+          fi

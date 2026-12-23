@@ -9,16 +9,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cardwise.designsystem.theme.CardwiseColors
 import cardwise.designsystem.theme.CardwiseTheme
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
-import cardwise.shared.generated.resources.Res
-import cardwise.shared.generated.resources.rarity_common
-import cardwise.shared.generated.resources.rarity_rare
-import cardwise.shared.generated.resources.rarity_ultra
-import cardwise.shared.generated.resources.rarity_legendary
 
 enum class BadgeTone { Blue, Warning, Gold, Neutral, Success, Danger }
 
@@ -27,7 +21,7 @@ private fun CardwiseColors.badgeColors(tone: BadgeTone): Pair<Color, Color> = wh
     BadgeTone.Warning -> warningSoft to warning
     BadgeTone.Gold -> goldSoft to gold
     BadgeTone.Neutral -> neutralSoft to muted
-    BadgeTone.Success -> Color(0xFFE3F6EE) to success
+    BadgeTone.Success -> successSoft to success
     BadgeTone.Danger -> dangerSoft to danger
 }
 
@@ -49,25 +43,20 @@ fun CardwiseBadge(
     )
 }
 
-/** Card rarity. Labels match the texts in the design. */
-enum class Rarity(val label: StringResource, val tone: BadgeTone) {
-    Common(Res.string.rarity_common, BadgeTone.Neutral),
-    Rare(Res.string.rarity_rare, BadgeTone.Gold),
-    Ultra(Res.string.rarity_ultra, BadgeTone.Gold),
-    Legendary(Res.string.rarity_legendary, BadgeTone.Gold),
-}
-
-/** Small rarity badge for card tiles. */
+/** Small rarity badge with the rarity as the catalog names it; long names are cut off. */
 @Composable
 fun RarityTag(
-    rarity: Rarity,
+    text: String,
     modifier: Modifier = Modifier,
+    tone: BadgeTone = BadgeTone.Neutral,
 ) {
-    val (container, content) = CardwiseTheme.colors.badgeColors(rarity.tone)
+    val (container, content) = CardwiseTheme.colors.badgeColors(tone)
     Text(
-        text = stringResource(rarity.label),
+        text = text,
         style = CardwiseTheme.typography.badgeSmall,
         color = content,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         modifier = modifier
             .background(container, CardwiseTheme.shapes.xs)
             .padding(horizontal = 6.dp, vertical = 4.dp),
@@ -81,6 +70,6 @@ private fun BadgesPreview() = PreviewContainer {
         BadgeTone.entries.forEach { CardwiseBadge(it.name, tone = it) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Rarity.entries.forEach { RarityTag(it) }
+        listOf("Häufig", "Selten").forEach { RarityTag(it) }
     }
 }

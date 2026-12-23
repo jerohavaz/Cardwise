@@ -9,3 +9,6 @@ coverage.out
 README.md
 docs/
 **/*_test.go
+
+catalog-seed*.tar.gz
+catalog-seed*.sha256

@@ -114,7 +114,7 @@ fun SegmentedControl(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .then(if (selected) Modifier.shadow(2.dp, shape, ambientColor = ShadowColor, spotColor = ShadowColor) else Modifier)
+                    .then(if (selected) Modifier.shadow(2.dp, shape, ambientColor = CardwiseTheme.colors.shadow, spotColor = CardwiseTheme.colors.shadow) else Modifier)
                     .clip(shape)
                     .background(container, shape)
                     .clickable(role = Role.Tab, onClick = { onSelect(index) }),

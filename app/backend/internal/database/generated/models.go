@@ -35,11 +35,6 @@ type EmailChangeRequest struct {
 	CreatedAt    time.Time
 }
 
-type Example struct {
-	ID   uuid.UUID
-	Name string
-}
-
 type User struct {
 	ID              uuid.UUID
 	Email           string

@@ -8,10 +8,10 @@ import (
 	"cardwise/backend/internal/config"
 	"cardwise/backend/internal/database"
 	db "cardwise/backend/internal/database/generated"
-	exampleservice "cardwise/backend/internal/example/service"
 	"cardwise/backend/internal/identity/mailer"
 	identityservice "cardwise/backend/internal/identity/service"
 	identitystore "cardwise/backend/internal/identity/store"
+	inventoryservice "cardwise/backend/internal/inventory/service"
 	"cardwise/backend/internal/logging"
 	"cardwise/backend/internal/token"
 )
@@ -65,6 +65,29 @@ func runServe(ctx context.Context) error {
 		return fmt.Errorf("initialize identity: %w", err)
 	}
 
-	example := exampleservice.New(db.New(pool))
-	return api.Serve(ctx, cfg.HTTPAddr, api.Router(example, identity, verifier, logger), logger)
+	catalogCfg, err := config.LoadCatalog()
+	if err != nil {
+		return err
+	}
+	catalog := newCatalog(pool, catalogCfg, logger)
+	syncCtx, stopSync := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		if catalogCfg.SyncEnabled {
+			catalog.Run(syncCtx, catalogCfg.Locales, catalogCfg.Daily, catalogCfg.RetryInterval)
+		}
+	}()
+	defer func() {
+		stopSync()
+		<-done
+	}()
+
+	inventory := inventoryservice.New(db.New(pool))
+	return api.Serve(
+		ctx,
+		cfg.HTTPAddr,
+		api.Router(identity, verifier, logger, catalog, inventory, cfg.DocsEnabled),
+		logger,
+	)
 }

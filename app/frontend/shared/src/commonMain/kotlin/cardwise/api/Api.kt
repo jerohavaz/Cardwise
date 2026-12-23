@@ -1,0 +1,136 @@
+package cardwise.api
+
+import cardwise.api.generated.apis.AuthenticationApi
+import cardwise.api.generated.apis.CatalogApi
+import cardwise.api.generated.apis.CatalogApi.SortSearchCatalog
+import cardwise.api.generated.apis.CollectionApi
+import cardwise.api.generated.apis.SessionsApi
+import cardwise.api.generated.apis.UsersApi
+import cardwise.api.generated.models.AddInputBody
+import cardwise.api.generated.models.CardResponse
+import cardwise.api.generated.models.ChallengeBody
+import cardwise.api.generated.models.ChallengeInputBody
+import cardwise.api.generated.models.ChangeInputBody
+import cardwise.api.generated.models.ClaimUsernameInputBody
+import cardwise.api.generated.models.EntryBody
+import cardwise.api.generated.models.Filters
+import cardwise.api.generated.models.GetMeOutputBody
+import cardwise.api.generated.models.PriceSnapshot
+import cardwise.api.generated.models.RefreshInputBody
+import cardwise.api.generated.models.Summary
+import cardwise.api.generated.models.VerifyInputBody
+import cardwise.api.generated.models.VerifyOutputBody
+import cardwise.auth.TokenStore
+import io.ktor.client.plugins.auth.authProvider
+import io.ktor.client.plugins.auth.providers.BearerAuthProvider
+
+/** Most cards one catalog search returns (the backend's page limit). */
+const val CatalogPageSize = 100
+
+/**
+ * Calls the backend endpoints.
+ * Every function throws an exception if the request fails.
+ *
+ * @param baseUrl backend address ending with "/", e.g. "http://10.0.2.2:8080/"
+ * @param store where the tokens are stored
+ */
+class Api(baseUrl: String, private val store: TokenStore) {
+
+    private val client = createClient(baseUrl, store)
+    private val auth = AuthenticationApi(baseUrl, client)
+    private val users = UsersApi(baseUrl, client)
+    private val sessions = SessionsApi(baseUrl, client)
+    private val collection = CollectionApi(baseUrl, client)
+    private val catalog = CatalogApi(baseUrl, client)
+
+    /** Sends a 6-digit sign-in code to the email address. */
+    suspend fun requestCode(email: String): ChallengeBody =
+        auth.requestAuthChallenge(ChallengeInputBody(email)).body()
+
+    /** Checks the code and stores the tokens. */
+    suspend fun verify(challengeId: String, code: String): VerifyOutputBody {
+        val session = auth.verifyAuthChallenge(VerifyInputBody(challengeId, code)).body()
+        store.save(Tokens(session.accessToken, session.refreshToken))
+        resetTokens()
+        return session
+    }
+
+    /** Returns the signed-in user. */
+    suspend fun me(): GetMeOutputBody =
+        users.getMe().body()
+
+    /** Sets the username during onboarding and returns it. */
+    suspend fun setUsername(username: String): String =
+        users.claimUsername(ClaimUsernameInputBody(username)).body().username
+
+    /** Ends the session on the backend and deletes the local tokens. */
+    suspend fun logout() {
+        val tokens = store.load()
+        try {
+            if (tokens != null) {
+                sessions.logout(RefreshInputBody(tokens.refreshToken))
+            }
+        } finally {
+            store.clear()
+            resetTokens()
+        }
+    }
+
+    /** Returns one page of the user's collection entries: at most [limit] (backend maximum 100) from [offset] on. */
+    suspend fun listCollection(query: String, type: String?, rarity: String?, offset: Int, limit: Int): List<EntryBody> =
+        collection.listCollection(q = query.ifBlank { null }, limit = limit, type = type, rarity = rarity, offset = offset)
+            .body()
+
+    /**
+     * Searches the catalog by card name, set name or card number, optionally filtered and sorted.
+     * Returns at most [limit] cards (backend maximum 100), starting at [offset] for loading more.
+     */
+    suspend fun searchCatalog(
+        query: String,
+        type: String?,
+        rarity: String?,
+        sort: SortSearchCatalog = SortSearchCatalog.NAME,
+        offset: Int = 0,
+        limit: Int = CatalogPageSize,
+    ): List<CardResponse> =
+        catalog.searchCatalog(q = query.ifBlank { null }, limit = limit, type = type, rarity = rarity, sort = sort, offset = offset)
+            .body()
+
+    /** Returns one catalog card with its variants and prices. */
+    suspend fun card(id: String): CardResponse =
+        catalog.getCatalogCard(id).body()
+
+    /** Returns the stored daily Cardmarket prices of a card variant for the last year, newest first. */
+    suspend fun priceHistory(cardId: String, variantId: String): List<PriceSnapshot> =
+        catalog.getCatalogPriceHistory(cardId, variantId = variantId, limit = 365).body()
+
+    /** Returns the types and rarities found in the catalog. */
+    suspend fun catalogFilters(): Filters =
+        catalog.getCatalogFilters().body()
+
+    /** Adds a card variant to the collection (or raises its quantity) and returns the entry. */
+    suspend fun addToCollection(variantId: String, quantity: Int): EntryBody =
+        collection.addCollectionCard(AddInputBody(variantId = variantId, quantity = quantity)).body()
+
+    /** Returns the types and rarities found in the user's collection. */
+    suspend fun collectionFilters(): Filters =
+        collection.getCollectionFilters().body()
+
+    /** Returns the numbers for the user's whole collection, independent of search and filters. */
+    suspend fun collectionSummary(): Summary =
+        collection.getCollectionSummary().body()
+
+    /** Sets the quantity of a collection entry (1–9999) and returns the updated entry. */
+    suspend fun setQuantity(entryId: String, quantity: Int): EntryBody =
+        collection.changeCollectionQuantity(entryId, ChangeInputBody(quantity)).body()
+
+    /** Removes an entry from the collection. */
+    suspend fun removeEntry(entryId: String) {
+        collection.deleteCollectionEntry(entryId)
+    }
+
+    /** Makes the client load the tokens from the store again. */
+    private fun resetTokens() {
+        client.authProvider<BearerAuthProvider>()?.clearToken()
+    }
+}

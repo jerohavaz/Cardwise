@@ -3,16 +3,8 @@
 <resources>
     <!-- Navigation -->
     <string name="nav_pokedex">Pokédex</string>
-    <string name="nav_trading">Trading</string>
     <string name="nav_collection">Sammlung</string>
-    <string name="nav_friends">Freunde</string>
     <string name="nav_profile">Profil</string>
-
-    <!-- Seltenheit -->
-    <string name="rarity_common">Häufig</string>
-    <string name="rarity_rare">Selten</string>
-    <string name="rarity_ultra">Ultra</string>
-    <string name="rarity_legendary">Legendär</string>
 
     <!-- Aktionen -->
     <string name="action_back">Zurück</string>
@@ -25,4 +17,156 @@
     <!-- Karten -->
     <string name="card_details">Details zu %1$s</string>
     <string name="card_add_to_collection">%1$s zur Sammlung hinzufügen</string>
+    <string name="card_remove">%1$s entfernen</string>
+
+    <!-- Anmeldung -->
+    <string name="auth_email_title">Willkommen bei Cardwise</string>
+    <string name="auth_email_subtitle">Melde dich mit deiner E-Mail-Adresse an. Wir schicken dir einen Code, ein Passwort brauchst du nicht.</string>
+    <string name="auth_email_label">E-Mail-Adresse</string>
+    <string name="auth_email_placeholder">name@beispiel.de</string>
+    <string name="auth_email_submit">Code senden</string>
+    <string name="auth_email_hint">Neu hier? Mit dem Code wird automatisch ein Konto für dich angelegt.</string>
+    <string name="auth_code_title">Code eingeben</string>
+    <string name="auth_code_subtitle">Wir haben dir einen 6-stelligen Code an %1$s geschickt.</string>
+    <string name="auth_code_label">Bestätigungscode</string>
+    <string name="auth_code_placeholder">6-stelliger Code</string>
+    <string name="auth_code_submit">Bestätigen</string>
+    <string name="auth_code_resend">Code erneut senden</string>
+    <string name="auth_code_resend_in">Erneut senden in %1$d s</string>
+    <string name="auth_username_title">Wähle deinen Benutzernamen</string>
+    <string name="auth_username_subtitle">Unter diesem Namen finden dich deine Freunde beim Tauschen.</string>
+    <string name="auth_username_label">Benutzername</string>
+    <string name="auth_username_placeholder">z. B. alex_sammelt</string>
+    <string name="auth_username_hint">3–30 Zeichen: Buchstaben, Zahlen und _</string>
+    <string name="auth_username_submit">Weiter</string>
+    <string name="auth_busy">Einen Moment …</string>
+
+    <!-- Anmeldung: Fehler -->
+    <string name="auth_error_invalid_email">Bitte gib eine gültige E-Mail-Adresse ein.</string>
+    <string name="auth_error_wrong_code">Der Code ist falsch oder abgelaufen.</string>
+    <string name="auth_error_too_many_requests">Zu viele Anfragen. Bitte warte kurz und versuch es dann noch einmal.</string>
+    <string name="auth_error_username_taken">Dieser Benutzername ist schon vergeben.</string>
+    <string name="auth_error_invalid_username">Der Benutzername erfüllt die Regeln nicht.</string>
+    <string name="auth_error_network">Keine Verbindung zum Server. Prüfe deine Internetverbindung.</string>
+    <string name="auth_error_unknown">Etwas ist schiefgelaufen. Bitte versuch es noch einmal.</string>
+
+    <!-- Hauptbereiche (Platzhalter, bis die Bereiche gebaut sind) -->
+
+    <!-- Sammlung -->
+    <string name="collection_eyebrow">Cardwise / Sammlung</string>
+    <string name="collection_subtitle">Alles, was dir gehört. An einem Ort.</string>
+    <string name="collection_my_cards">Meine Karten</string>
+    <string name="collection_count">%1$d verschiedene</string>
+    <string name="collection_count_more">%1$d+ verschiedene</string>
+    <string name="collection_search_placeholder">Deine Karten durchsuchen</string>
+    <string name="collection_filter_all">✦ Alle</string>
+    <string name="collection_filter_rarity">Seltenheit</string>
+    <string name="collection_filter_rarity_search">Seltenheit suchen</string>
+    <string name="collection_filter_rarity_empty">Keine Seltenheit gefunden</string>
+    <string name="collection_filter_all_rarities">Alle Seltenheiten</string>
+    <string name="collection_filter_active_rarity">%1$s ✕</string>
+    <string name="collection_filter_sort_title">Filter &amp; Sortierung</string>
+    <string name="collection_filter_sort">Sortieren</string>
+    <string name="collection_filter_apply">Filter übernehmen</string>
+    <string name="collection_filter_reset">Alle Filter zurücksetzen</string>
+    <string name="collection_empty_title">Noch keine passenden Karten</string>
+    <string name="collection_empty_message">Füge eine Karte hinzu oder ändere deine Filter.</string>
+    <string name="collection_error_title">Sammlung nicht geladen</string>
+    <string name="collection_error_message">Keine Verbindung zum Server. Prüfe deine Internetverbindung.</string>
+    <string name="collection_retry">Erneut versuchen</string>
+    <string name="collection_unsaved_quantity">Anzahl %1$d nicht gespeichert · Erneut versuchen</string>
+    <string name="collection_unsaved_removal">Entfernen nicht gespeichert · Erneut versuchen</string>
+    <string name="collection_remove_title">Karte entfernen?</string>
+    <string name="collection_remove_message">%1$s wird vollständig aus deiner Sammlung entfernt.</string>
+    <string name="collection_remove_confirm">Entfernen</string>
+    <string name="collection_stat_total">Karten gesamt</string>
+    <string name="collection_stat_unique">Unikate</string>
+    <string name="collection_stat_value">Gesamtwert ⓘ</string>
+    <string name="collection_without_price">%1$d ohne Preis</string>
+    <string name="collection_scan">Karte scannen</string>
+    <string name="collection_manual">Manuell</string>
+    <string name="variant_normal">Normal</string>
+    <string name="variant_holo">Holo</string>
+    <string name="variant_reverse">Reverse Holo</string>
+
+    <!-- Scanner -->
+    <string name="scan_title">Karte scannen</string>
+    <string name="scan_hint">Karte im Rahmen halten</string>
+    <string name="scan_captured">Foto aufgenommen</string>
+    <string name="scan_capture">Scannen</string>
+    <string name="scan_retry">Nochmal scannen</string>
+    <string name="scan_next">Nächste Karte scannen</string>
+    <string name="scan_manual">Manuelle Suche</string>
+    <string name="scan_denied_title">Kein Zugriff auf die Kamera</string>
+    <string name="scan_denied_message">Erlaube den Zugriff in den Systemeinstellungen oder füge die Karte manuell hinzu.</string>
+    <string name="scan_unavailable_title">Kamera nicht verfügbar</string>
+    <string name="scan_unavailable_message">Dieses Gerät hat keine Kamera. Füge die Karte manuell hinzu.</string>
+    <string name="scan_recognizing">Karte wird erkannt …</string>
+    <string name="scan_suggestions">Vorschläge</string>
+    <string name="scan_card_meta">%1$s · Nr. %2$s</string>
+    <string name="scan_no_match_title">Keine Karte erkannt</string>
+    <string name="scan_no_match_message">Halte die Karte gerade in den Rahmen und versuche es noch einmal oder suche sie manuell.</string>
+    <string name="scan_partial">Die Erkennung ist eingeschränkt. Prüfe die Vorschläge besonders sorgfältig.</string>
+    <string name="scan_lookup_failed">Die Vorschläge konnten nicht geladen werden. Prüfe die Verbindung und versuche es noch einmal.</string>
+    <string name="scan_recognition_failed">Die Erkennung hat nicht geklappt. Versuche es noch einmal.</string>
+    <string name="scan_recognition_unavailable">Die Kartenerkennung ist auf diesem Gerät noch nicht verfügbar.</string>
+
+    <!-- Manuell hinzufügen -->
+    <string name="manual_title">Manuell hinzufügen</string>
+    <string name="manual_search_placeholder">Kartenname oder Nummer eingeben</string>
+    <string name="manual_start_title">Karte suchen</string>
+    <string name="manual_start_message">Suche nach Name oder Nummer oder wähle einen Typ.</string>
+    <string name="manual_results">Karten auswählen</string>
+    <string name="manual_result_count">%1$d Treffer</string>
+    <string name="manual_more_results">Mehr als %1$d Karten gefunden · Grenze die Suche ein</string>
+    <string name="manual_add">Hinzufügen</string>
+    <string name="manual_adding">Wird hinzugefügt …</string>
+    <string name="manual_added">✓ %1$d×</string>
+    <string name="manual_add_failed">Nicht hinzugefügt · Erneut versuchen</string>
+    <string name="manual_empty_title">Keine Karte gefunden</string>
+    <string name="manual_empty_message">Versuche eine andere Suche.</string>
+    <string name="manual_search_failed">Suche fehlgeschlagen</string>
+
+    <!-- Pokédex -->
+    <string name="pokedex_eyebrow">Cardwise / Pokédex</string>
+    <string name="pokedex_subtitle">Entdecke neue Karten und Sets.</string>
+    <string name="pokedex_all_cards">Alle Karten</string>
+    <string name="pokedex_count">%1$d Ergebnisse</string>
+    <string name="pokedex_count_more">%1$d+ Ergebnisse</string>
+    <string name="pokedex_search_placeholder">Name, Set oder Nummer</string>
+    <string name="pokedex_empty_title">Keine Karten gefunden</string>
+    <string name="pokedex_empty_message">Passe deine Suche oder die Filter an.</string>
+    <string name="pokedex_error_title">Karten nicht geladen</string>
+    <string name="sort_newest">Neueste</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_price_asc">Preis ↑</string>
+    <string name="sort_price_desc">Preis ↓</string>
+
+    <!-- Kartendetails -->
+    <string name="details_title">Kartendetails</string>
+    <string name="details_error_title">Karte nicht geladen</string>
+    <string name="details_tab_overview">Überblick</string>
+    <string name="details_tab_market">Markt</string>
+    <string name="details_fact_type">Typ</string>
+    <string name="details_fact_hp">KP</string>
+    <string name="details_fact_set">Set</string>
+    <string name="details_fact_rarity">Seltenheit</string>
+    <string name="details_attacks">Attacken</string>
+    <string name="details_price_source">Cardmarket-Trend</string>
+    <string name="details_no_price">Kein Preis verfügbar</string>
+    <string name="details_no_history">Noch kein Preisverlauf</string>
+    <string name="details_history_error">Preisverlauf nicht geladen</string>
+    <string name="details_range_week">1W</string>
+    <string name="details_range_month">1M</string>
+    <string name="details_range_max">Max</string>
+    <string name="details_range_since">seit %1$s</string>
+    <string name="details_owned">Deine · %1$d×</string>
+    <string name="details_add">Zur Sammlung</string>
+
+    <!-- Profil -->
+    <string name="profile_eyebrow">Cardwise / Profil</string>
+    <string name="profile_username">@%1$s</string>
+    <string name="profile_logout_title">Abmelden?</string>
+    <string name="profile_logout_message">Du kannst dich jederzeit erneut anmelden.</string>
+    <string name="action_logout">Abmelden</string>
 </resources>

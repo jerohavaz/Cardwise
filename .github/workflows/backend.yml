@@ -2,13 +2,13 @@ name: Backend CI
 
 on:
   push:
+    branches: [main, dev]
     paths:
       - "app/backend/**"
+      - "app/openapi/**"
       - ".github/workflows/backend.yml"
   pull_request:
-    paths:
-      - "app/backend/**"
-      - ".github/workflows/backend.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,8 +18,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: Detect backend changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      relevant: ${{ steps.paths.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Determine whether validation is needed
+        id: paths
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+
+          # Pushes that pass the workflow path filter and manual runs
+          # always validate. PRs compare the tested merge commit to its base.
+          if [ "$EVENT_NAME" != pull_request ]; then
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if git diff --quiet --no-renames HEAD^1 HEAD -- app/backend \
+            app/openapi \
+            .github/workflows/backend.yml; then
+            echo "relevant=false" >> "$GITHUB_OUTPUT"
+          else
+            result=$?
+            if [ "$result" -ne 1 ]; then
+              exit "$result"
+            fi
+            echo "relevant=true" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
-    name: Backend validation
+    name: Backend tests
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -70,6 +112,11 @@ jobs:
           git diff --exit-code -- internal/database/generated
           test -z "$(git ls-files --others --exclude-standard -- internal/database/generated)"
 
+      - name: Verify OpenAPI spec
+        run: |
+          make openapi
+          git diff --exit-code -- ../openapi
+
       - name: Verify dependencies
         run: go mod verify
 
@@ -100,3 +147,35 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  validation:
+    name: Backend validation
+    needs: [changes, test]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report required backend status
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.relevant }}
+          TEST_RESULT: ${{ needs.test.result }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANGES_RESULT" != success ]; then
+            echo "::error::Change detection did not succeed"
+            exit 1
+          fi
+          case "$RELEVANT:$TEST_RESULT" in
+            true:success)
+              echo "Backend validation passed"
+              ;;
+            false:skipped)
+              echo "No backend changes; validation not needed"
+              ;;
+            *)
+              echo "::error::Unexpected backend validation result: $RELEVANT:$TEST_RESULT"
+              exit 1
+              ;;
+          esac

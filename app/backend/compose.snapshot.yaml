@@ -1,0 +1,5 @@
+# Use only for one-off migration/import commands. Do not run normal backend
+# startup with this override; it intentionally disables the pre-start hooks.
+services:
+  backend:
+    pre_start: !reset []

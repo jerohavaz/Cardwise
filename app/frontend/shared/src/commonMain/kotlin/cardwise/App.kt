@@ -1,47 +1,51 @@
 package cardwise
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.safeContentPadding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
-import org.jetbrains.compose.resources.painterResource
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cardwise.api.Api
+import cardwise.auth.ApiAuthService
+import cardwise.auth.AuthLoadingScreen
+import cardwise.auth.AuthStep
+import cardwise.auth.AuthViewModel
+import cardwise.auth.CodeScreen
+import cardwise.auth.EmailScreen
+import cardwise.auth.TokenStore
+import cardwise.auth.UsernameScreen
+import cardwise.designsystem.theme.CardwiseTheme
 
-import cardwise.shared.generated.resources.Res
-import cardwise.shared.generated.resources.compose_multiplatform
-
+/**
+ * Entry point of the app.
+ *
+ * @param store keeps the session tokens; each platform passes its own.
+ */
 @Composable
-@Preview
-fun App() {
-    MaterialTheme {
-        var showContent by remember { mutableStateOf(false) }
-        Column(
-            modifier = Modifier
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .safeContentPadding()
-                .fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Button(onClick = { showContent = !showContent }) {
-                Text("Click me!")
-            }
-            AnimatedVisibility(showContent) {
-                val greeting = remember { Greeting().greet() }
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(painterResource(Res.drawable.compose_multiplatform), null)
-                    Text("Compose: $greeting")
+fun App(store: TokenStore) {
+    CardwiseTheme {
+        // One client for the whole app, so the tokens are refreshed in one place only.
+        val api = remember { Api(ApiBaseUrl, store) }
+        val auth = viewModel { AuthViewModel(ApiAuthService(api, store)) }
+        val state = auth.state
+        AnimatedContent(
+            targetState = state.step,
+            // The old screen fades out before the new one fades in, so the two never overlap.
+            transitionSpec = { fadeIn(tween(200, delayMillis = 100)) togetherWith fadeOut(tween(100)) },
+        ) { step ->
+            when (step) {
+                AuthStep.Loading -> AuthLoadingScreen()
+                AuthStep.Email -> EmailScreen(state, auth::onEmailChange, auth::submitEmail)
+                AuthStep.Code -> CodeScreen(state, auth::onCodeChange, auth::submitCode, auth::resendCode, auth::changeEmail)
+                AuthStep.Username -> UsernameScreen(state, auth::onUsernameChange, auth::submitUsername)
+                AuthStep.SignedIn -> {
+                    // Logout clears the state while this screen still fades out, so it keeps who was signed in.
+                    val username = remember { state.signedInAs.orEmpty() }
+                    val email = remember { state.email }
+                    MainScreen(api, username, email, onLogout = auth::logout)
                 }
             }
         }

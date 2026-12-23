@@ -1,0 +1,105 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARDWISE_API_URL: ${{ vars.CARDWISE_API_URL }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: app/frontend
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: "21"
+
+      - name: Verify backend configuration
+        run: |
+          pattern='^https?://[^[:space:]"\\]+$'
+          if [[ ! "$CARDWISE_API_URL" =~ $pattern ]]; then
+            echo "::error::Set the CARDWISE_API_URL GitHub Actions variable to a valid backend URL."
+            exit 1
+          fi
+
+      - name: Calculate cache window
+        id: cache-window
+        run: |
+          if [[ "$GITHUB_REF" == refs/heads/main ]]; then
+            echo "key=main" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          days=1
+          if [[ "$GITHUB_REF" == refs/heads/dev ]]; then days=7; fi
+          echo "key=$days-$(( $(date -u +%s) / (days * 86400) ))" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: mobile-android-${{ runner.os }}-${{ runner.arch }}-${{ steps.cache-window.outputs.key }}-${{ hashFiles('app/frontend/**/*.gradle.kts', 'app/frontend/gradle/libs.versions.toml', 'app/frontend/gradle/wrapper/gradle-wrapper.properties', 'app/frontend/gradle.properties') }}
+
+      - name: Install Android compile SDK
+        run: |
+          sdk=$(sed -n 's/^android-compileSdk = "\([0-9]*\)".*/\1/p' gradle/libs.versions.toml)
+          test -n "$sdk"
+          if [ "$sdk" -ge 37 ]; then sdk="$sdk.0"; fi
+          if [ ! -f "$ANDROID_HOME/platforms/android-$sdk/android.jar" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-$sdk"
+          fi
+          test -f "$ANDROID_HOME/platforms/android-$sdk/android.jar"
+
+      - name: Build debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :androidApp:assembleDebug --stacktrace
+          cp androidApp/build/outputs/apk/debug/androidApp-debug.apk Cardwise-debug.apk
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cardwise-android
+          path: app/frontend/Cardwise-debug.apk
+          if-no-files-found: error
+          retention-days: ${{ github.ref == 'refs/heads/dev' && 7 || github.ref == 'refs/heads/main' && 7 || 1 }}
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cardwise-android
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="ci-android-$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" Cardwise-debug.apk --clobber
+          else
+            gh release create "$tag" Cardwise-debug.apk --target "$GITHUB_SHA" --title "Cardwise Android APK ${GITHUB_SHA:0:7}" --prerelease --notes "Automated build of $GITHUB_SHA. Unsigned iOS and debug Android builds are for testing, not store distribution."
+          fi

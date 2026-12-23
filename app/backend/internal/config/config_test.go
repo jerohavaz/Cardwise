@@ -11,6 +11,7 @@ func baseEnv(t *testing.T) {
 
 	for key, value := range map[string]string{
 		"APP_ENV":                     "development",
+		"API_DOCS_ENABLED":            "",
 		"DATABASE_URL":                "postgres://example",
 		"JWT_KEY_PATH":                "/test/key.pem",
 		"JWT_ISSUER":                  "cardwise-identity",
@@ -236,5 +237,38 @@ func TestDurationEnv(t *testing.T) {
 	t.Setenv("CARDWISE_DURATION_TEST", "-2s")
 	if _, err := DurationEnv("CARDWISE_DURATION_TEST", time.Second); err == nil {
 		t.Fatal("expected invalid duration error")
+	}
+}
+
+func TestAPIDocsDefaultsAndOverrides(t *testing.T) {
+	baseEnv(t)
+	for _, tc := range []struct {
+		env, override string
+		want          bool
+	}{
+		{"development", "", true},
+		{"development", "false", false},
+		{"production", "", false},
+		{"production", "true", true},
+	} {
+		t.Run(tc.env+"/"+tc.override, func(t *testing.T) {
+			t.Setenv("APP_ENV", tc.env)
+			t.Setenv("API_DOCS_ENABLED", tc.override)
+			t.Setenv("SMTP_HOST", "smtp.example.com")
+			t.Setenv("SMTP_TLS", "implicit")
+			t.Setenv("SMTP_FROM", "a@example.com")
+			t.Setenv("SMTP_USERNAME", "a@example.com")
+			t.Setenv("SMTP_PASSWORD", "secret")
+			t.Setenv("SMTP_TIMEOUT", "10s")
+			t.Setenv("SMTP_PORT", "")
+			cfg, err := LoadServe()
+			if err != nil || cfg.DocsEnabled != tc.want {
+				t.Fatalf("docs=%v err=%v", cfg.DocsEnabled, err)
+			}
+		})
+	}
+	t.Setenv("API_DOCS_ENABLED", "maybe")
+	if _, err := LoadServe(); err == nil {
+		t.Fatal("accepted invalid API_DOCS_ENABLED")
 	}
 }

@@ -8,21 +8,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -36,6 +34,7 @@ import org.jetbrains.compose.resources.stringResource
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.card_details
 import cardwise.shared.generated.resources.card_add_to_collection
+import cardwise.shared.generated.resources.card_remove
 
 /** Aspect ratio of a real trading card (63 × 88 mm). */
 const val CardAspectRatio = 63f / 88f
@@ -97,7 +96,7 @@ fun CardTile(
     name: String,
     meta: String,
     price: String,
-    rarity: Rarity,
+    rarity: String?,
     onClick: () -> Unit,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
@@ -107,7 +106,7 @@ fun CardTile(
     val shape = CardwiseTheme.shapes.card
     Column(
         modifier = modifier
-            .shadow(1.dp, shape, ambientColor = ShadowColor, spotColor = ShadowColor)
+            .shadow(1.dp, shape, ambientColor = CardwiseTheme.colors.shadow, spotColor = CardwiseTheme.colors.shadow)
             .clip(shape)
             .background(colors.surface, shape)
             .border(1.dp, colors.line, shape)
@@ -124,7 +123,7 @@ fun CardTile(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            RarityTag(rarity)
+            rarity?.let { RarityTag(it, Modifier.padding(start = 6.dp).widthIn(max = 84.dp)) }
         }
         Text(meta, style = CardwiseTheme.typography.badge.copy(fontWeight = null), color = colors.muted, modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -167,65 +166,19 @@ fun CollectionItemRow(
             CardwiseBadge(price, modifier = Modifier.padding(top = 10.dp))
         }
         Column(horizontalAlignment = Alignment.Start, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Stepper(value = quantity, onValueChange = onQuantityChange)
+            val removeLabel = stringResource(Res.string.card_remove, name)
+            // min = 0: "−" at 1 reports 0, which the screen turns into "remove?". The backend allows up to 9999.
+            Stepper(value = quantity, onValueChange = onQuantityChange, min = 0, max = 9999)
             Box(
                 Modifier
                     .height(32.dp)
                     .width(30.dp)
                     .clip(CardwiseTheme.shapes.sm)
-                    .clickable(onClickLabel = "$name entfernen", onClick = onRemove),
+                    .clickable(onClickLabel = removeLabel, onClick = onRemove),
                 contentAlignment = Alignment.Center,
             ) {
-                IconImage(CardwiseIcon.Trash, tint = colors.dangerIcon, size = 16.dp, contentDescription = "$name entfernen")
+                IconImage(CardwiseIcon.Trash, tint = colors.dangerIcon, size = 16.dp, contentDescription = removeLabel)
             }
-        }
-    }
-}
-
-/** Hero banner on the Pokédex start page. */
-@Composable
-fun HeroBanner(
-    eyebrow: String,
-    title: String,
-    text: String,
-    buttonText: String,
-    onButtonClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    artwork: @Composable () -> Unit = {
-        CardArtwork(Modifier.width(94.dp).padding(top = 4.dp), cornerRadius = 6.dp, elevation = 8.dp)
-    },
-) {
-    val colors = CardwiseTheme.colors
-    val shape = CardwiseTheme.shapes.hero
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(Color(0xFFDCE9FF), Color(0xFFAECBFF))), shape),
-    ) {
-        // Decorative circles in the top right
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 10.dp, y = (-40).dp)
-                .width(145.dp)
-                .aspectRatio(1f)
-                .border(1.dp, Color.White.copy(alpha = 0.62f), RoundedCornerShape(50)),
-        )
-        Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(eyebrow.uppercase(), style = CardwiseTheme.typography.badge.copy(letterSpacing = CardwiseTheme.typography.eyebrow.letterSpacing), color = colors.blue)
-                Text(title, style = CardwiseTheme.typography.hero, color = colors.heroText, modifier = Modifier.padding(top = 9.dp))
-                Text(
-                    text,
-                    style = CardwiseTheme.typography.caption.copy(lineHeight = CardwiseTheme.typography.caption.fontSize * 1.45),
-                    color = colors.heroText.copy(alpha = 0.65f),
-                    modifier = Modifier.padding(top = 7.dp, bottom = 12.dp),
-                )
-                PillButton(buttonText, onClick = onButtonClick)
-            }
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.rotate(11f)) { artwork() }
         }
     }
 }
@@ -233,17 +186,10 @@ fun HeroBanner(
 @Preview
 @Composable
 private fun CardsPreview() = PreviewContainer {
-    HeroBanner(
-        eyebrow = "Neue Kollektion",
-        title = "Entdecke das\nLumen-Set.",
-        text = "Ein Universum aus Farben, Licht und Formen.",
-        buttonText = "Set ansehen →",
-        onButtonClick = {},
-    )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        CardTile("Auralith", "LV-001 · Lumen", "14,80 €", Rarity.Legendary, onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
+        CardTile("Auralith", "LV-001 · Lumen", "14,80 €", "Legendär", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
         CardTile(
-            "Embera", "FR-011 · Feralis", "8,90 €", Rarity.Rare, onClick = {}, onAdd = {}, modifier = Modifier.weight(1f),
+            "Embera", "FR-011 · Feralis", "8,90 €", "Selten", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f),
             artwork = { CardArtwork(Modifier.height(TileArtworkHeight), placeholderColors = ArtworkPalettes.Feuer) },
         )
     }

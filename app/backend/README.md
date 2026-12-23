@@ -1,92 +1,46 @@
 # Cardwise Backend
 
-A modular Go monolith using Chi, Huma, PostgreSQL, pgx, sqlc, Goose, and Zap.
+Modular Go backend using Chi, Huma, PostgreSQL, pgx, sqlc, Goose, Zap and SeaweedFS.
 
-## Requirements
+## Getting started
 
-- Go 1.27+
-- Docker with Docker Compose 5.3.0+
-- GNU Make
-- golangci-lint v2.14.0
-
-Install golangci-lint:
+Requirements: Go 1.27+, Docker Compose 5.3.0+, GNU Make and golangci-lint v2.14.0.
 
 ```sh
 go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
-```
-
-Ensure `$(go env GOPATH)/bin` is available in your `PATH`.
-
-sqlc is version-pinned in the Makefile and does not require a separate installation.
-
-## Getting Started
-
-Copy the environment configuration:
-
-```sh
 cp .env.example .env
-```
-
-Generate the required OTP secret:
-
-```sh
 openssl rand -hex 32
 ```
 
-Set `AUTH_OTP_SECRET` in `.env` to the generated value and configure the remaining credentials.
-
-Start the backend:
+Set `AUTH_OTP_SECRET` to the generated secret and configure the database credentials in `.env`. Ensure the Go bin directory is on your PATH.
 
 ```sh
 make up
 make logs
 ```
 
-The API documentation is available at [localhost:8080/docs](http://localhost:8080/docs).
+API documentation: [localhost:8080/docs](http://localhost:8080/docs).
 
-Development mode simulates email delivery by logging verification codes. Production uses SMTP. Never expose development logs publicly.
+Documentation is enabled in development and disabled in production by default. Override with `API_DOCS_ENABLED`. Development logs OTP codes; production uses SMTP.
 
-## Application Commands
-
-| Command | Description |
-|---|---|
-| `cardwise serve` | Validate configuration and start the HTTP API |
-| `cardwise migrate` | Apply embedded Goose migrations |
-| `cardwise init` | Create or validate the persistent Ed25519 signing key |
-
-Docker Compose executes provisioning through `pre_start` hooks before starting the application.
-
-## Development Commands
+## Development
 
 | Command | Description |
-|---|---|
-| `make generate` | Generate the type-safe database API using sqlc |
-| `make tidy` | Resolve and clean Go dependencies |
-| `make fmt` | Format Go source files |
-| `make fmt-check` | Check formatting |
-| `make lint` | Run linters and static analysis |
-| `make vet` | Run Go static analysis |
-| `make test` | Run unit tests |
-| `make test-integration` | Run PostgreSQL integration tests |
-| `make test-race` | Run tests with race detection |
-| `make build` | Compile the backend executable |
-| `make up` | Build and start Docker containers |
-| `make down` | Stop Docker containers |
-| `make logs` | Follow backend logs |
+| --- | --- |
+| `make generate` | Regenerate sqlc bindings |
+| `make tidy` | Tidy dependencies |
+| `make fmt` / `make fmt-check` | Format / check formatting |
+| `make lint` / `make vet` | Static analysis |
+| `make test` / `make test-race` | Unit tests / race detection |
+| `make test-integration` | PostgreSQL integration tests |
+| `make build` | Build the executable |
+| `make up` / `make down` / `make logs` | Manage development containers |
 
-Generated sqlc files are committed to version control. Run `make generate` whenever SQL queries or database schemas change.
+Run `make generate` after modifying queries or migrations.
 
-Formatting uses gofumpt, goimports, and golines with a target line length of 100 columns. Generated files are excluded from formatting and linting.
+### Testing
 
-## Testing
-
-Run unit tests:
-
-```sh
-make test
-```
-
-Start a temporary PostgreSQL database for integration testing:
+Run unit tests with `make test`. For integration tests, start a disposable PostgreSQL container:
 
 ```sh
 docker run --rm -d \
@@ -96,103 +50,146 @@ docker run --rm -d \
   -e POSTGRES_PASSWORD=test-only \
   -p 127.0.0.1:5433:5432 \
   postgres:18.6-alpine
-```
 
-Configure the test database connection:
-
-```sh
+# Once PostgreSQL is ready:
 export TEST_DATABASE_URL="postgres://cardwise:test-only@localhost:5433/cardwise_test?sslmode=disable"
-```
-
-Once PostgreSQL is ready, run:
-
-```sh
 make test-integration
 make test-race
-```
-
-Integration tests automatically apply migrations and create and remove isolated database schemas.
-
-Stop and remove the temporary database:
-
-```sh
 docker stop cardwise-test-db
 ```
 
-CI verifies generated code, formatting, dependency integrity, linting, unit tests, PostgreSQL integration tests, and compilation.
+Integration tests manage isolated schemas and migrations.
 
-## Project Structure
+## Structure
 
 ```text
-backend/
-├── cmd/cardwise/           # Lifecycle commands and dependency wiring
-├── internal/
-│   ├── api/                # HTTP routing, middleware, and responses
-│   ├── config/             # Environment configuration
-│   ├── database/           # Connection pool, transactions, and sqlc
-│   ├── identity/           # Authentication, accounts, and sessions
-│   ├── example/            # Reference domain
-│   ├── integration/        # PostgreSQL and HTTP integration tests
-│   ├── token/              # JWT signing, verification, and keys
-│   └── logging/            # Structured logging
-├── migrations/             # Embedded Goose migrations
-├── .golangci.yaml
-├── .env.example
-├── compose.yaml
-├── Dockerfile
-├── Makefile
-├── sqlc.yaml
-├── go.mod
-└── go.sum
+cmd/cardwise/       # CLI and dependency wiring
+internal/
+├── api/            # HTTP routing and middleware
+├── catalog/        # TCGdex synchronization, search and snapshots
+├── identity/       # Authentication and accounts
+├── database/       # Transactions, SQL queries and generated bindings
+├── storage/        # SeaweedFS
+├── httpclient/     # Shared HTTP client
+├── config/         # Environment configuration
+├── token/          # JWT signing and verification
+├── logging/        # Structured logging
+└── integration/    # Integration tests
+migrations/         # Embedded Goose migrations
+traefik/            # Reverse proxy configuration
 ```
 
-## Database
+## Catalog
 
-Database access uses pgx and sqlc-generated queries. SQL definitions are organized by domain under `internal/database/queries`.
+Compose runs `migrate`, `init` and `bootstrap` before starting the API. The first bootstrap imports the configured TCGdex locales; subsequent starts skip completed catalogs.
 
-Domain models and generated database models use consistent Go types:
+Scheduled synchronization refreshes metadata, records daily Cardmarket EUR observations per printing and retries missing images. Images and set logos are stored in SeaweedFS. Manual refresh:
 
-- `uuid.UUID` and `*uuid.UUID` for identifiers.
-- `time.Time` and `*time.Time` for timestamps.
-- `*string` for nullable strings.
+```sh
+docker compose exec backend /cardwise catalog-sync
+```
 
-External identifiers are parsed at the HTTP boundary. JWT subjects remain strings.
+| Variable | Default |
+| --- | --- |
+| `CATALOG_LOCALES` | `de` |
+| `CATALOG_SYNC_ENABLED` | `true` |
+| `CATALOG_SYNC_TIME` | `04:00` |
+| `CATALOG_SYNC_TIMEZONE` | `UTC` |
+| `CATALOG_SYNC_RETRY_INTERVAL` | `15m` |
+| `CATALOG_REQUESTS_PER_SECOND` | `5` |
+| `CATALOG_SNAPSHOT_URL` | Unset |
+| `CATALOG_SNAPSHOT_SHA256` | Unset |
+
+Catalog metadata and pricing require authentication; image endpoints are public. See the OpenAPI specification for endpoints and filters.
+
+### Snapshots
+
+Snapshots contain catalog metadata, price history and stored images, but no user data or credentials. They preserve UUIDs and are only imported into an empty catalog.
+
+**Export and publish** after bootstrap completes (requires authenticated GitHub CLI):
+
+```sh
+docker compose exec -T backend /cardwise catalog-export > catalog-seed.tar.gz
+sha256sum catalog-seed.tar.gz > catalog-seed.sha256
+
+gh release create catalog-v3 catalog-seed.tar.gz catalog-seed.sha256 \
+  --title "Catalog Snapshot v3" --notes "Catalog seed" \
+  --prerelease --latest=false
+```
+
+Upload only data and artwork you may redistribute. Release assets must be under 2 GiB; do not commit archives to Git.
+
+**Automatic import:** set the public release URL and optional checksum in `.env`:
+
+```dotenv
+CATALOG_SNAPSHOT_URL=https://github.com/jerohavaz/CardHub/releases/download/catalog-v3/catalog-seed.tar.gz
+CATALOG_SNAPSHOT_SHA256=
+```
+
+Run `make up` (development) or the normal production startup. An empty catalog restores the snapshot instead of fetching from TCGdex. A failed configured restore prevents startup.
+
+**Manual import** from a private release or a local archive:
+
+```sh
+gh release download catalog-v3 --pattern 'catalog-seed*'
+sha256sum -c catalog-seed.sha256
+
+docker compose up -d --wait postgres seaweedfs
+docker compose build backend
+docker compose -f compose.yaml -f compose.snapshot.yaml run --rm --no-deps -T backend migrate
+docker compose -f compose.yaml -f compose.snapshot.yaml run --rm --no-deps -T backend catalog-import < catalog-seed.tar.gz
+make up
+```
+
+Use the snapshot override only for one-off import commands. Scheduled synchronization resumes after startup.
 
 ## Authentication
 
-Identity provides passwordless email authentication, username onboarding, rotating refresh sessions, and two-step email changes.
+Passwordless email authentication, rotating refresh sessions and two-step email changes. Optional policy settings in `.env`:
 
-Set these identity policies in `.env` for Docker Compose or in the backend process environment. Empty values use the defaults below. The backend validates the settings on startup.
+| Variable | Default |
+| --- | --- |
+| `AUTH_OTP_TTL` | `10m` |
+| `AUTH_RESEND_COOLDOWN` | `1m` |
+| `AUTH_MAX_ATTEMPTS` | `5` |
+| `AUTH_RATE_WINDOW` | `1h` |
+| `AUTH_MAX_REQUESTS_PER_EMAIL` | `5` |
+| `AUTH_MAX_REQUESTS_GLOBAL` | `1000` |
+| `AUTH_MAX_FAILURES_PER_EMAIL` | `15` |
+| `AUTH_EMAIL_CHANGE_TTL` | `30m` |
+| `AUTH_REFRESH_TTL` | `720h` |
 
-| Variable | Default | Policy |
-| --- | --- | --- |
-| `AUTH_OTP_TTL` | `10m` | Code lifetime, from 1 to 15 whole minutes |
-| `AUTH_RESEND_COOLDOWN` | `1m` | Minimum time between sends, in positive whole seconds below the OTP lifetime |
-| `AUTH_MAX_ATTEMPTS` | `5` | Verification attempts per challenge, from 1 to 10 |
-| `AUTH_RATE_WINDOW` | `1h` | Rolling rate-limit window, from the OTP lifetime up to 24 hours |
-| `AUTH_MAX_REQUESTS_PER_EMAIL` | `5` | Challenges per email per window, at least 1 |
-| `AUTH_MAX_REQUESTS_GLOBAL` | `1000` | Challenges across all email addresses per window, at least the per-email request limit |
-| `AUTH_MAX_FAILURES_PER_EMAIL` | `15` | Failed verifications per email per window, at least the per-challenge attempt limit |
-| `AUTH_EMAIL_CHANGE_TTL` | `30m` | Time to complete both email-change steps, from twice the OTP lifetime up to 1 hour |
-| `AUTH_REFRESH_TTL` | `720h` | Refresh session lifetime, a positive duration |
+## Production
 
-Use Go duration strings such as `30s`, `10m`, or `2h` and decimal integers for counts. Existing deployments can keep using `REFRESH_TOKEN_TTL` when `AUTH_REFRESH_TTL` is unset or empty.
+Configure production database credentials, OTP secret, SMTP and the following settings in `.env`:
 
-PostgreSQL transactions, row locks, and advisory locks protect concurrent authentication operations. The global budget counts issued challenges, including failed email deliveries, rather than actual SMTP deliveries.
+```dotenv
+APP_ENV=production
+API_IP=YOUR_PUBLIC_IPV4
+ACME_EMAIL=admin@example.com
+ACME_STAGING=false
+```
 
-Revoking refresh sessions does not invalidate previously issued access tokens before their expiration.
+Allow inbound TCP ports 80 and 443 and outbound HTTPS. Traefik and Certbot handle HTTPS and certificate renewal.
 
-## Deployment
+```sh
+docker compose --profile production up -d --build
+docker compose logs -f certbot traefik
+curl -i https://YOUR_PUBLIC_IPV4/healthz
+```
 
-The backend runs as a single non-root application container with a read-only filesystem and persistent Ed25519 signing-key storage.
+Traefik applies separate rate limits per source IP (token bucket):
 
-Traefik is managed externally and is responsible for:
+| Route | Average per minute | Burst |
+| --- | ---: | ---: |
+| General API | 300 | 60 |
+| GET card images (low/high) and set logos | 1200 | 100 |
+| Authentication and email change | 30 | 10 |
 
-- TLS termination
-- Reverse proxying
-- IP-based rate limiting
-- Request-body limits
+Image requests do not consume the general API bucket. Authentication retains both the general and the stricter authentication middleware. These are starting values; monitor HTTP 429 responses, storage/database load and request latency before raising them further.
 
-Keep the backend inaccessible from the public internet except through the configured reverse proxy.
+The example API module is no longer exposed. Its original Goose migration remains embedded to preserve existing migration history and stored data.
 
-Never commit `.env`, private signing keys, or production credentials.
+Keep TLS verification enabled. Back up PostgreSQL, SeaweedFS, JWT keys and certificate volumes. Never use the development override or `docker compose down -v` in production.
+
+The current catalog migration is a fresh schema. Existing installations with an earlier applied schema need a data-preserving upgrade before deployment.

@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -128,7 +127,7 @@ fun CardwiseIconButton(
     Box(
         modifier = modifier
             .size(size)
-            .shadow(elevation = 1.dp, shape = shape, ambientColor = ShadowColor, spotColor = ShadowColor)
+            .shadow(elevation = 1.dp, shape = shape, ambientColor = CardwiseTheme.colors.shadow, spotColor = CardwiseTheme.colors.shadow)
             .clip(shape)
             .background(container, shape)
             .then(if (border != null) Modifier.border(border, shape) else Modifier)
@@ -171,8 +170,6 @@ fun AddButton(
     size = 30.dp,
     iconSize = 16.dp,
 )
-
-internal val ShadowColor = Color(0x14233655)
 
 @Preview
 @Composable

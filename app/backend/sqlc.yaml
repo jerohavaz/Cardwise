@@ -3,11 +3,13 @@ version: "2"
 sql:
   - engine: postgresql
     schema:
-      - migrations/example
       - migrations/identity
+      - migrations/catalog
+      - migrations/inventory
     queries:
-      - internal/database/queries/example
       - internal/database/queries/identity
+      - internal/database/queries/catalog
+      - internal/database/queries/inventory
 
     gen:
       go:

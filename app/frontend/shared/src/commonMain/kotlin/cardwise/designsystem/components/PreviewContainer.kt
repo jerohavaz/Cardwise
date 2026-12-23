@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cardwise.designsystem.theme.CardwiseColorTheme
 import cardwise.designsystem.theme.CardwiseTheme
 
 /**
@@ -21,8 +22,11 @@ import cardwise.designsystem.theme.CardwiseTheme
  * the insets are zero, so the rendering there is unchanged.
  */
 @Composable
-internal fun PreviewContainer(content: @Composable ColumnScope.() -> Unit) {
-    CardwiseTheme {
+internal fun PreviewContainer(
+    theme: CardwiseColorTheme = CardwiseColorTheme.Glacier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    CardwiseTheme(theme) {
         Column(
             Modifier
                 .background(CardwiseTheme.colors.screen)

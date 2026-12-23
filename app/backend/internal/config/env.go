@@ -39,6 +39,18 @@ func DurationEnv(key string, fallback time.Duration) (time.Duration, error) {
 	return duration, nil
 }
 
+func BoolEnv(key string, fallback bool) (bool, error) {
+	value := Env(key, "")
+	if value == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.ParseBool(value)
+	if err != nil {
+		return false, fmt.Errorf("parse %s: %w", key, err)
+	}
+	return parsed, nil
+}
+
 func intEnv(key string, fallback int64, bitSize int) (int64, error) {
 	raw := Env(key, "")
 	if raw == "" {
