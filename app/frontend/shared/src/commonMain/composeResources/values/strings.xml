@@ -6,12 +6,6 @@
     <string name="nav_collection">Sammlung</string>
     <string name="nav_profile">Profil</string>
 
-    <!-- Seltenheit -->
-    <string name="rarity_common">Häufig</string>
-    <string name="rarity_rare">Selten</string>
-    <string name="rarity_ultra">Ultra</string>
-    <string name="rarity_legendary">Legendär</string>
-
     <!-- Aktionen -->
     <string name="action_back">Zurück</string>
     <string name="action_close">Schließen</string>

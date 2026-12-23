@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -109,17 +108,6 @@ fun StatCard(
     }
 }
 
-/** Several stats side by side. */
-@Composable
-fun StatsRow(
-    stats: List<Pair<String, String>>,
-    modifier: Modifier = Modifier,
-) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        stats.forEach { (value, label) -> StatCard(value, label, Modifier.weight(1f)) }
-    }
-}
-
 /** Round avatar with initials, gradient and optional online dot. */
 @Composable
 fun Avatar(
@@ -162,76 +150,6 @@ object AvatarGradients {
     val Blue = listOf(Color(0xFF8DB4FF), Color(0xFF266DFF))
     val Mint = listOf(Color(0xFF8EE3C2), Color(0xFF2C9C8D))
     val Lilac = listOf(Color(0xFFC9B2FF), Color(0xFF7A5CE0))
-}
-
-/** Row for a person: avatar, name, info and optional trailing content. */
-@Composable
-fun PersonRow(
-    name: String,
-    subtitle: String,
-    avatar: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    trailing: (@Composable () -> Unit)? = null,
-) {
-    val colors = CardwiseTheme.colors
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        avatar()
-        Column(Modifier.weight(1f)) {
-            Text(name, style = CardwiseTheme.typography.labelStrong, color = colors.text)
-            Text(subtitle, style = CardwiseTheme.typography.caption, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
-        }
-        trailing?.invoke()
-    }
-}
-
-/** Grouped settings list with dividers between rows. */
-@Composable
-fun SettingsGroup(
-    modifier: Modifier = Modifier,
-    content: @Composable SettingsGroupScope.() -> Unit,
-) {
-    val colors = CardwiseTheme.colors
-    val shape = CardwiseTheme.shapes.xl
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surface, shape)
-            .border(1.dp, colors.line, shape),
-    ) {
-        SettingsGroupScope(this).content()
-    }
-}
-
-class SettingsGroupScope internal constructor(private val column: ColumnScope) {
-    private var first = true
-
-    /** A single row. Use [trailing] to show e.g. a [CardwiseSwitch] instead of the arrow. */
-    @Composable
-    fun SettingsRow(
-        title: String,
-        icon: CardwiseIcon,
-        onClick: (() -> Unit)? = null,
-        trailing: (@Composable () -> Unit)? = null,
-    ) {
-        val colors = CardwiseTheme.colors
-        if (!first) HorizontalDivider(color = colors.line, thickness = 1.dp)
-        first = false
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 12.dp, vertical = 15.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(28.dp), contentAlignment = Alignment.CenterStart) {
-                IconImage(icon, tint = colors.blue, size = 18.dp)
-            }
-            Text(title, style = CardwiseTheme.typography.labelStrong, color = colors.text, modifier = Modifier.weight(1f))
-            if (trailing != null) trailing() else IconImage(CardwiseIcon.ChevronRight, tint = colors.muted, size = 16.dp)
-        }
-    }
 }
 
 /** Empty state, e.g. when a list has no items. */
@@ -279,22 +197,11 @@ fun BoxScope.StickyActionBar(
 @Preview
 @Composable
 private fun SurfacesPreview() = PreviewContainer {
-    StatsRow(listOf("14" to "Karten", "7" to "Unikate", "3" to "Freunde"))
+    StatCard("14", "Karten")
     InfoBanner("Demo-Marktpreise: Die Werte sind illustrative Beispieldaten.")
     Panel {
         ValueRow("Letzter beobachteter Preis", "14,80 €", subtitle = "Simulierter Richtwert")
     }
-    Panel {
-        PersonRow(
-            name = "Mira Chen",
-            subtitle = "@miracollects · Jetzt online",
-            avatar = { Avatar("MC", online = true) },
-            trailing = { CardwiseBadge("Eingang", tone = BadgeTone.Warning) },
-        )
-    }
-    SettingsGroup {
-        SettingsRow("Profil bearbeiten", CardwiseIcon.Pencil, onClick = {})
-        SettingsRow("Benachrichtigungen", CardwiseIcon.Sparkles, trailing = { CardwiseSwitch(true, {}) })
-    }
+    Avatar("MC", online = true)
     EmptyState(CardwiseIcon.Search, "Keine Karten gefunden", "Passe deine Suche oder die Filter an.")
 }

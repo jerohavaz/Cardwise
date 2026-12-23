@@ -8,12 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -23,7 +21,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -186,64 +183,9 @@ fun CollectionItemRow(
     }
 }
 
-/** Hero banner on the Pokédex start page. */
-@Composable
-fun HeroBanner(
-    eyebrow: String,
-    title: String,
-    text: String,
-    buttonText: String,
-    onButtonClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    artwork: @Composable () -> Unit = {
-        CardArtwork(Modifier.width(94.dp).padding(top = 4.dp), cornerRadius = 6.dp, elevation = 8.dp)
-    },
-) {
-    val colors = CardwiseTheme.colors
-    val shape = CardwiseTheme.shapes.hero
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Brush.linearGradient(listOf(colors.heroGradientStart, colors.heroGradientEnd)), shape),
-    ) {
-        // Decorative circles in the top right
-        Box(
-            Modifier
-                .align(Alignment.TopEnd)
-                .offset(x = 10.dp, y = (-40).dp)
-                .width(145.dp)
-                .aspectRatio(1f)
-                .border(1.dp, Color.White.copy(alpha = 0.62f), RoundedCornerShape(50)),
-        )
-        Row(Modifier.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(eyebrow.uppercase(), style = CardwiseTheme.typography.badge.copy(letterSpacing = CardwiseTheme.typography.eyebrow.letterSpacing), color = colors.blue)
-                Text(title, style = CardwiseTheme.typography.hero, color = colors.heroText, modifier = Modifier.padding(top = 9.dp))
-                Text(
-                    text,
-                    style = CardwiseTheme.typography.caption.copy(lineHeight = CardwiseTheme.typography.caption.fontSize * 1.45),
-                    color = colors.heroText.copy(alpha = 0.65f),
-                    modifier = Modifier.padding(top = 7.dp, bottom = 12.dp),
-                )
-                PillButton(buttonText, onClick = onButtonClick)
-            }
-            Spacer(Modifier.width(12.dp))
-            Box(Modifier.rotate(11f)) { artwork() }
-        }
-    }
-}
-
 @Preview
 @Composable
 private fun CardsPreview() = PreviewContainer {
-    HeroBanner(
-        eyebrow = "Neue Kollektion",
-        title = "Entdecke das\nLumen-Set.",
-        text = "Ein Universum aus Farben, Licht und Formen.",
-        buttonText = "Set ansehen →",
-        onButtonClick = {},
-    )
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         CardTile("Auralith", "LV-001 · Lumen", "14,80 €", "Legendär", onClick = {}, onAdd = {}, modifier = Modifier.weight(1f))
         CardTile(

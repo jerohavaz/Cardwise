@@ -13,13 +13,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cardwise.designsystem.theme.CardwiseColors
 import cardwise.designsystem.theme.CardwiseTheme
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
-import cardwise.shared.generated.resources.Res
-import cardwise.shared.generated.resources.rarity_common
-import cardwise.shared.generated.resources.rarity_rare
-import cardwise.shared.generated.resources.rarity_ultra
-import cardwise.shared.generated.resources.rarity_legendary
 
 enum class BadgeTone { Blue, Warning, Gold, Neutral, Success, Danger }
 
@@ -50,21 +43,6 @@ fun CardwiseBadge(
     )
 }
 
-/** Card rarity. Labels match the texts in the design. */
-enum class Rarity(val label: StringResource, val tone: BadgeTone) {
-    Common(Res.string.rarity_common, BadgeTone.Neutral),
-    Rare(Res.string.rarity_rare, BadgeTone.Gold),
-    Ultra(Res.string.rarity_ultra, BadgeTone.Gold),
-    Legendary(Res.string.rarity_legendary, BadgeTone.Gold),
-}
-
-/** Small rarity badge for card tiles. */
-@Composable
-fun RarityTag(
-    rarity: Rarity,
-    modifier: Modifier = Modifier,
-) = RarityTag(stringResource(rarity.label), modifier, rarity.tone)
-
 /** Small rarity badge with the rarity as the catalog names it; long names are cut off. */
 @Composable
 fun RarityTag(
@@ -92,6 +70,6 @@ private fun BadgesPreview() = PreviewContainer {
         BadgeTone.entries.forEach { CardwiseBadge(it.name, tone = it) }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Rarity.entries.forEach { RarityTag(it) }
+        listOf("Häufig", "Selten").forEach { RarityTag(it) }
     }
 }
