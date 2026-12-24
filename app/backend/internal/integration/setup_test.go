@@ -18,6 +18,7 @@ import (
 	identity "cardwise/backend/internal/identity/service"
 	identitystore "cardwise/backend/internal/identity/store"
 	inventoryservice "cardwise/backend/internal/inventory/service"
+	socialservice "cardwise/backend/internal/social/service"
 	"cardwise/backend/internal/token"
 	"cardwise/backend/migrations"
 
@@ -164,6 +165,7 @@ func setup(t *testing.T) *fixture {
 			logger,
 			catalogservice.New(catalogstore.NewStore(pool), nil, nil, logger),
 			inventoryservice.New(db.New(pool)),
+			socialservice.New(pool),
 			true,
 		),
 	}
