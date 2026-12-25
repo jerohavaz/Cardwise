@@ -33,16 +33,24 @@ type requestInput struct {
 	ID string `path:"id" format:"uuid" doc:"Friend request UUID"`
 }
 
+type friendInput struct {
+	UserID string `path:"userId" format:"uuid" doc:"Friend's user UUID"`
+}
+
 type (
-	searchOutput  struct{ Body []social.SearchResult }
-	requestOutput struct{ Body social.FriendRequest }
-	sendOutput    struct {
+	friendsOutput  struct{ Body []social.Friend }
+	requestsOutput struct{ Body social.FriendRequests }
+	searchOutput   struct{ Body []social.SearchResult }
+	requestOutput  struct{ Body social.FriendRequest }
+	sendOutput     struct {
 		Status int
 		Body   social.FriendRequest
 	}
 )
 
 func Register(h huma.API, svc *social.Service, logger *zap.Logger) {
+	registerFriends(h, svc, logger)
+
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
 		OperationID: "search-users",
 		Method:      http.MethodGet,
@@ -177,6 +185,77 @@ func Register(h huma.API, svc *social.Service, logger *zap.Logger) {
 	})
 }
 
+func registerFriends(h huma.API, svc *social.Service, logger *zap.Logger) {
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "list-friends",
+		Method:      http.MethodGet,
+		Path:        "/v1/friends",
+		Summary:     "List the authenticated user's friends",
+		Description: "Ordered by username.",
+		Tags:        []string{"Friends"},
+		Errors:      []int{401},
+	}), func(ctx context.Context, in *struct{}) (*friendsOutput, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		friends, err := svc.Friends(ctx, userID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &friendsOutput{Body: friends}, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "list-friend-requests",
+		Method:      http.MethodGet,
+		Path:        "/v1/friends/requests",
+		Summary:     "List the authenticated user's pending friend requests",
+		Tags:        []string{"Friends"},
+		Errors:      []int{401},
+	}), func(ctx context.Context, in *struct{}) (*requestsOutput, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		requests, err := svc.Requests(ctx, userID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &requestsOutput{Body: requests}, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID:   "remove-friend",
+		Method:        http.MethodDelete,
+		Path:          "/v1/friends/{userId}",
+		DefaultStatus: http.StatusNoContent,
+		Summary:       "Remove a friend",
+		Description:   "Ends the friendship for both users.",
+		Tags:          []string{"Friends"},
+		Errors:        []int{400, 401, 404, 422},
+	}), func(ctx context.Context, in *friendInput) (*struct{}, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		friendID, err := parseID(in.UserID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		if err := svc.RemoveFriend(ctx, userID, friendID); err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &struct{}{}, nil
+	})
+}
+
 func parseID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
 	if err != nil || len(raw) != 36 || id == uuid.Nil {
@@ -195,7 +274,9 @@ func publicError(err error, logger *zap.Logger) error {
 		errors.Is(err, social.ErrNotReceiver),
 		errors.Is(err, social.ErrNotSender):
 		return huma.Error403Forbidden(err.Error())
-	case errors.Is(err, social.ErrUserNotFound), errors.Is(err, social.ErrRequestNotFound):
+	case errors.Is(err, social.ErrUserNotFound),
+		errors.Is(err, social.ErrRequestNotFound),
+		errors.Is(err, social.ErrFriendNotFound):
 		return huma.Error404NotFound(err.Error())
 	case errors.Is(err, social.ErrRequestPending),
 		errors.Is(err, social.ErrAlreadyFriends),
