@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -42,6 +43,26 @@ WHERE id = $1::uuid
 func (q *Queries) DeleteFriendship(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteFriendship, id)
 	return err
+}
+
+const deleteFriendshipBetween = `-- name: DeleteFriendshipBetween :execrows
+DELETE FROM friendships
+WHERE status = 'accepted'
+  AND LEAST(sender_id, receiver_id) = LEAST($1::uuid, $2::uuid)
+  AND GREATEST(sender_id, receiver_id) = GREATEST($1::uuid, $2::uuid)
+`
+
+type DeleteFriendshipBetweenParams struct {
+	A uuid.UUID
+	B uuid.UUID
+}
+
+func (q *Queries) DeleteFriendshipBetween(ctx context.Context, arg DeleteFriendshipBetweenParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteFriendshipBetween, arg.A, arg.B)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const getSocialUser = `-- name: GetSocialUser :one
@@ -86,6 +107,98 @@ func (q *Queries) InsertFriendRequest(ctx context.Context, arg InsertFriendReque
 		&i.AcceptedAt,
 	)
 	return i, err
+}
+
+const listFriends = `-- name: ListFriends :many
+SELECT
+    u.id,
+    u.username,
+    COALESCE(f.accepted_at, f.created_at)::timestamptz AS since
+FROM friendships f
+JOIN users u
+    ON u.id = CASE
+        WHEN f.sender_id = $1::uuid THEN f.receiver_id
+        ELSE f.sender_id
+    END
+WHERE f.status = 'accepted'
+  AND (f.sender_id = $1::uuid OR f.receiver_id = $1::uuid)
+  AND u.is_active
+ORDER BY lower(u.username), u.id
+`
+
+type ListFriendsRow struct {
+	ID       uuid.UUID
+	Username *string
+	Since    time.Time
+}
+
+func (q *Queries) ListFriends(ctx context.Context, userID uuid.UUID) ([]ListFriendsRow, error) {
+	rows, err := q.db.Query(ctx, listFriends, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFriendsRow{}
+	for rows.Next() {
+		var i ListFriendsRow
+		if err := rows.Scan(&i.ID, &i.Username, &i.Since); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingFriendRequests = `-- name: ListPendingFriendRequests :many
+SELECT
+    f.id, f.sender_id, f.receiver_id, f.status, f.created_at, f.accepted_at,
+    u.username AS other_username
+FROM friendships f
+JOIN users u
+    ON u.id = CASE
+        WHEN f.sender_id = $1::uuid THEN f.receiver_id
+        ELSE f.sender_id
+    END
+WHERE f.status = 'pending'
+  AND (f.sender_id = $1::uuid OR f.receiver_id = $1::uuid)
+  AND u.is_active
+ORDER BY f.created_at DESC, f.id
+`
+
+type ListPendingFriendRequestsRow struct {
+	Friendship    Friendship
+	OtherUsername *string
+}
+
+func (q *Queries) ListPendingFriendRequests(ctx context.Context, userID uuid.UUID) ([]ListPendingFriendRequestsRow, error) {
+	rows, err := q.db.Query(ctx, listPendingFriendRequests, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPendingFriendRequestsRow{}
+	for rows.Next() {
+		var i ListPendingFriendRequestsRow
+		if err := rows.Scan(
+			&i.Friendship.ID,
+			&i.Friendship.SenderID,
+			&i.Friendship.ReceiverID,
+			&i.Friendship.Status,
+			&i.Friendship.CreatedAt,
+			&i.Friendship.AcceptedAt,
+			&i.OtherUsername,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockFriendshipByID = `-- name: LockFriendshipByID :one
