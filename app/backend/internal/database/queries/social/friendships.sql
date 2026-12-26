@@ -64,3 +64,40 @@ ORDER BY
     u.id
 LIMIT sqlc.arg(page_limit)::integer
 OFFSET sqlc.arg(page_offset)::integer;
+
+-- name: ListFriends :many
+SELECT
+    u.id,
+    u.username,
+    COALESCE(f.accepted_at, f.created_at)::timestamptz AS since
+FROM friendships f
+JOIN users u
+    ON u.id = CASE
+        WHEN f.sender_id = sqlc.arg(user_id)::uuid THEN f.receiver_id
+        ELSE f.sender_id
+    END
+WHERE f.status = 'accepted'
+  AND (f.sender_id = sqlc.arg(user_id)::uuid OR f.receiver_id = sqlc.arg(user_id)::uuid)
+  AND u.is_active
+ORDER BY lower(u.username), u.id;
+
+-- name: ListPendingFriendRequests :many
+SELECT
+    sqlc.embed(f),
+    u.username AS other_username
+FROM friendships f
+JOIN users u
+    ON u.id = CASE
+        WHEN f.sender_id = sqlc.arg(user_id)::uuid THEN f.receiver_id
+        ELSE f.sender_id
+    END
+WHERE f.status = 'pending'
+  AND (f.sender_id = sqlc.arg(user_id)::uuid OR f.receiver_id = sqlc.arg(user_id)::uuid)
+  AND u.is_active
+ORDER BY f.created_at DESC, f.id;
+
+-- name: DeleteFriendshipBetween :execrows
+DELETE FROM friendships
+WHERE status = 'accepted'
+  AND LEAST(sender_id, receiver_id) = LEAST(sqlc.arg(a)::uuid, sqlc.arg(b)::uuid)
+  AND GREATEST(sender_id, receiver_id) = GREATEST(sqlc.arg(a)::uuid, sqlc.arg(b)::uuid);

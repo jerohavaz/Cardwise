@@ -725,6 +725,30 @@
         ],
         "type": "object"
       },
+      "Friend": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "User UUID",
+            "format": "uuid",
+            "type": "string"
+          },
+          "since": {
+            "description": "When the friend request was accepted",
+            "format": "date-time",
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "since"
+        ],
+        "type": "object"
+      },
       "FriendRequest": {
         "additionalProperties": false,
         "properties": {
@@ -777,6 +801,39 @@
           "user",
           "createdAt",
           "acceptedAt"
+        ],
+        "type": "object"
+      },
+      "FriendRequests": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/FriendRequests.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "incoming": {
+            "description": "Pending requests sent to the authenticated user, newest first",
+            "items": {
+              "$ref": "#/components/schemas/FriendRequest"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "outgoing": {
+            "description": "Pending requests sent by the authenticated user, newest first",
+            "items": {
+              "$ref": "#/components/schemas/FriendRequest"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "required": [
+          "incoming",
+          "outgoing"
         ],
         "type": "object"
       },
@@ -2581,7 +2638,102 @@
         ]
       }
     },
+    "/v1/friends": {
+      "get": {
+        "description": "Ordered by username.",
+        "operationId": "list-friends",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Friend"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List the authenticated user's friends",
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
     "/v1/friends/requests": {
+      "get": {
+        "operationId": "list-friend-requests",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FriendRequests"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List the authenticated user's pending friend requests",
+        "tags": [
+          "Friends"
+        ]
+      },
       "post": {
         "description": "Creates a pending request (201). If the other user already sent a pending request to the authenticated user, that request is accepted instead (200).",
         "operationId": "send-friend-request",
@@ -2999,6 +3151,89 @@
           }
         ],
         "summary": "Decline a pending friend request",
+        "tags": [
+          "Friends"
+        ]
+      }
+    },
+    "/v1/friends/{userId}": {
+      "delete": {
+        "description": "Ends the friendship for both users.",
+        "operationId": "remove-friend",
+        "parameters": [
+          {
+            "description": "Friend's user UUID",
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "description": "Friend's user UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Remove a friend",
         "tags": [
           "Friends"
         ]

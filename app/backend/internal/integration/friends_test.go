@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -156,4 +157,70 @@ func TestFriendRequestRules(t *testing.T) {
 	f.sendRequest(alice, uuid.New(), 404)
 	f.sendRequest(alice, unnamed.ID, 404)
 	f.sendRequest(member{access: auth.AccessToken}, alice.id, 403)
+}
+
+type friendBody struct {
+	ID       string    `json:"id"`
+	Username string    `json:"username"`
+	Since    time.Time `json:"since"`
+}
+
+type friendRequestsBody struct {
+	Incoming []friendRequestBody `json:"incoming"`
+	Outgoing []friendRequestBody `json:"outgoing"`
+}
+
+func (f *fixture) friends(m member) []friendBody {
+	f.t.Helper()
+	return decode[[]friendBody](f.t, f.http(http.MethodGet, "/v1/friends", nil, m.access, 200))
+}
+
+func TestFriendListAndRemoval(t *testing.T) {
+	f := setup(t)
+	alice := f.member("alice")
+	bob := f.member("bob")
+	carol := f.member("carol")
+	dave := f.member("dave")
+
+	req := f.sendRequest(alice, bob.id, 201)
+	f.http(http.MethodPost, "/v1/friends/requests/"+req.ID+"/accept", nil, bob.access, 200)
+	incoming := f.sendRequest(carol, alice.id, 201)
+	outgoing := f.sendRequest(alice, dave.id, 201)
+
+	friends := f.friends(alice)
+	if len(friends) != 1 || friends[0].ID != bob.id.String() || friends[0].Username != "bob" ||
+		friends[0].Since.IsZero() {
+		t.Fatalf("unexpected friends %+v", friends)
+	}
+	if got := f.friends(bob); len(got) != 1 || got[0].ID != alice.id.String() {
+		t.Fatalf("unexpected friends %+v", got)
+	}
+	if got := f.friends(carol); len(got) != 0 {
+		t.Fatalf("unexpected friends %+v", got)
+	}
+
+	requests := decode[friendRequestsBody](
+		t,
+		f.http(http.MethodGet, "/v1/friends/requests", nil, alice.access, 200),
+	)
+	if len(requests.Incoming) != 1 || requests.Incoming[0].ID != incoming.ID ||
+		len(requests.Outgoing) != 1 || requests.Outgoing[0].ID != outgoing.ID {
+		t.Fatalf("unexpected requests %+v", requests)
+	}
+	requests = decode[friendRequestsBody](
+		t,
+		f.http(http.MethodGet, "/v1/friends/requests", nil, bob.access, 200),
+	)
+	if len(requests.Incoming) != 0 || len(requests.Outgoing) != 0 {
+		t.Fatalf("unexpected requests %+v", requests)
+	}
+
+	f.http(http.MethodDelete, "/v1/friends/"+carol.id.String(), nil, alice.access, 404)
+	f.http(http.MethodDelete, "/v1/friends/"+bob.id.String(), nil, alice.access, 204)
+	f.http(http.MethodDelete, "/v1/friends/"+bob.id.String(), nil, alice.access, 404)
+	if len(f.friends(alice)) != 0 || len(f.friends(bob)) != 0 {
+		t.Fatal("friendship not removed for both users")
+	}
+	f.sendRequest(bob, alice.id, 201)
+	f.http(http.MethodGet, "/v1/friends", nil, "", 401)
 }

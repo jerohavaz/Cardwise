@@ -42,6 +42,7 @@ var (
 	ErrRequestPending   = errors.New("a friend request is already pending")
 	ErrAlreadyFriends   = errors.New("already friends")
 	ErrNotPending       = errors.New("friend request is no longer pending")
+	ErrFriendNotFound   = errors.New("friend not found")
 )
 
 type UserSummary struct {
@@ -63,6 +64,17 @@ type FriendRequest struct {
 	User       UserSummary `json:"user" doc:"The other user"`
 	CreatedAt  time.Time   `json:"createdAt"`
 	AcceptedAt *time.Time  `json:"acceptedAt" doc:"null while the request is pending"`
+}
+
+type Friend struct {
+	ID       string    `json:"id" format:"uuid" doc:"User UUID"`
+	Username string    `json:"username"`
+	Since    time.Time `json:"since" doc:"When the friend request was accepted"`
+}
+
+type FriendRequests struct {
+	Incoming []FriendRequest `json:"incoming" doc:"Pending requests sent to the authenticated user, newest first"`
+	Outgoing []FriendRequest `json:"outgoing" doc:"Pending requests sent by the authenticated user, newest first"`
 }
 
 type Service struct {
@@ -235,6 +247,70 @@ func (s *Service) Cancel(ctx context.Context, userID, requestID uuid.UUID) error
 		}
 		return q.DeleteFriendship(ctx, row.ID)
 	})
+}
+
+func (s *Service) Friends(ctx context.Context, userID uuid.UUID) ([]Friend, error) {
+	if userID == uuid.Nil {
+		return nil, ErrInvalidID
+	}
+	rows, err := s.q.ListFriends(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	friends := make([]Friend, 0, len(rows))
+	for _, row := range rows {
+		friends = append(friends, Friend{
+			ID:       row.ID.String(),
+			Username: deref(row.Username),
+			Since:    row.Since,
+		})
+	}
+	return friends, nil
+}
+
+func (s *Service) Requests(ctx context.Context, userID uuid.UUID) (FriendRequests, error) {
+	if userID == uuid.Nil {
+		return FriendRequests{}, ErrInvalidID
+	}
+	rows, err := s.q.ListPendingFriendRequests(ctx, userID)
+	if err != nil {
+		return FriendRequests{}, err
+	}
+	result := FriendRequests{Incoming: []FriendRequest{}, Outgoing: []FriendRequest{}}
+	for _, row := range rows {
+		otherID := row.Friendship.SenderID
+		if otherID == userID {
+			otherID = row.Friendship.ReceiverID
+		}
+		request := toRequest(
+			row.Friendship,
+			userID,
+			db.GetSocialUserRow{ID: otherID, Username: row.OtherUsername},
+		)
+		if request.Direction == DirectionIncoming {
+			result.Incoming = append(result.Incoming, request)
+		} else {
+			result.Outgoing = append(result.Outgoing, request)
+		}
+	}
+	return result, nil
+}
+
+func (s *Service) RemoveFriend(ctx context.Context, userID, friendID uuid.UUID) error {
+	if userID == uuid.Nil || friendID == uuid.Nil {
+		return ErrInvalidID
+	}
+	removed, err := s.q.DeleteFriendshipBetween(ctx, db.DeleteFriendshipBetweenParams{
+		A: userID,
+		B: friendID,
+	})
+	if err != nil {
+		return err
+	}
+	if removed == 0 {
+		return ErrFriendNotFound
+	}
+	return nil
 }
 
 func lockPending(
