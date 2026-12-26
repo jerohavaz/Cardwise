@@ -101,3 +101,37 @@ DELETE FROM friendships
 WHERE status = 'accepted'
   AND LEAST(sender_id, receiver_id) = LEAST(sqlc.arg(a)::uuid, sqlc.arg(b)::uuid)
   AND GREATEST(sender_id, receiver_id) = GREATEST(sqlc.arg(a)::uuid, sqlc.arg(b)::uuid);
+
+-- name: GetProfile :one
+SELECT
+    u.id,
+    u.username,
+    (
+        SELECT COALESCE(SUM(e.quantity), 0)
+        FROM inventory_entries e
+        WHERE e.user_id = u.id
+    )::bigint AS total_cards,
+    (
+        SELECT COUNT(*)
+        FROM inventory_entries e
+        WHERE e.user_id = u.id
+    )::bigint AS unique_cards,
+    f.id AS friendship_id,
+    f.sender_id AS friendship_sender_id,
+    f.status AS friendship_status
+FROM users u
+LEFT JOIN friendships f
+    ON LEAST(f.sender_id, f.receiver_id) = LEAST(u.id, sqlc.arg(viewer_id)::uuid)
+   AND GREATEST(f.sender_id, f.receiver_id) = GREATEST(u.id, sqlc.arg(viewer_id)::uuid)
+WHERE u.id = sqlc.arg(user_id)::uuid
+  AND u.is_active
+  AND u.username IS NOT NULL;
+
+-- name: AreFriends :one
+SELECT EXISTS (
+    SELECT 1
+    FROM friendships
+    WHERE status = 'accepted'
+      AND LEAST(sender_id, receiver_id) = LEAST(sqlc.arg(a)::uuid, sqlc.arg(b)::uuid)
+      AND GREATEST(sender_id, receiver_id) = GREATEST(sqlc.arg(a)::uuid, sqlc.arg(b)::uuid)
+)::boolean AS friends;

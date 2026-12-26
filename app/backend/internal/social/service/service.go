@@ -8,6 +8,7 @@ import (
 
 	"cardwise/backend/internal/database"
 	db "cardwise/backend/internal/database/generated"
+	inventory "cardwise/backend/internal/inventory/service"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,6 +44,7 @@ var (
 	ErrAlreadyFriends   = errors.New("already friends")
 	ErrNotPending       = errors.New("friend request is no longer pending")
 	ErrFriendNotFound   = errors.New("friend not found")
+	ErrNotFriends       = errors.New("only friends can view this collection")
 )
 
 type UserSummary struct {
@@ -77,12 +79,24 @@ type FriendRequests struct {
 	Outgoing []FriendRequest `json:"outgoing" doc:"Pending requests sent by the authenticated user, newest first"`
 }
 
-type Service struct {
-	pool *pgxpool.Pool
-	q    *db.Queries
+type Profile struct {
+	ID          string  `json:"id" format:"uuid" doc:"User UUID"`
+	Username    string  `json:"username"`
+	TotalCards  int64   `json:"totalCards" minimum:"0" doc:"Sum of owned quantities"`
+	UniqueCards int64   `json:"uniqueCards" minimum:"0" doc:"Number of owned card variants"`
+	Friendship  string  `json:"friendship" enum:"none,request_sent,request_received,friends"`
+	RequestID   *string `json:"requestId" format:"uuid" doc:"Pending or accepted friend request UUID; null if there is none"`
 }
 
-func New(pool *pgxpool.Pool) *Service { return &Service{pool: pool, q: db.New(pool)} }
+type Service struct {
+	pool      *pgxpool.Pool
+	q         *db.Queries
+	inventory *inventory.Service
+}
+
+func New(pool *pgxpool.Pool, inventory *inventory.Service) *Service {
+	return &Service{pool: pool, q: db.New(pool), inventory: inventory}
+}
 
 func (s *Service) Search(
 	ctx context.Context,
@@ -311,6 +325,54 @@ func (s *Service) RemoveFriend(ctx context.Context, userID, friendID uuid.UUID) 
 		return ErrFriendNotFound
 	}
 	return nil
+}
+
+func (s *Service) Profile(ctx context.Context, viewerID, userID uuid.UUID) (Profile, error) {
+	if viewerID == uuid.Nil || userID == uuid.Nil {
+		return Profile{}, ErrInvalidID
+	}
+	row, err := s.q.GetProfile(ctx, db.GetProfileParams{ViewerID: viewerID, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Profile{}, ErrUserNotFound
+	}
+	if err != nil {
+		return Profile{}, err
+	}
+	profile := Profile{
+		ID:          row.ID.String(),
+		Username:    deref(row.Username),
+		TotalCards:  row.TotalCards,
+		UniqueCards: row.UniqueCards,
+		Friendship:  friendship(viewerID, row.FriendshipSenderID, row.FriendshipStatus),
+	}
+	if row.FriendshipID != nil {
+		id := row.FriendshipID.String()
+		profile.RequestID = &id
+	}
+	return profile, nil
+}
+
+func (s *Service) FriendCollection(
+	ctx context.Context,
+	viewerID, ownerID uuid.UUID,
+	params inventory.ListParams,
+) ([]inventory.Entry, error) {
+	if viewerID == uuid.Nil || ownerID == uuid.Nil {
+		return nil, ErrInvalidID
+	}
+	if _, err := s.q.GetSocialUser(ctx, ownerID); errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrUserNotFound
+	} else if err != nil {
+		return nil, err
+	}
+	friends, err := s.q.AreFriends(ctx, db.AreFriendsParams{A: viewerID, B: ownerID})
+	if err != nil {
+		return nil, err
+	}
+	if !friends {
+		return nil, ErrNotFriends
+	}
+	return s.inventory.List(ctx, ownerID, params)
 }
 
 func lockPending(

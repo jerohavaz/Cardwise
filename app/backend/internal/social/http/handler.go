@@ -8,6 +8,8 @@ import (
 
 	"cardwise/backend/internal/api/middleware"
 	"cardwise/backend/internal/api/response"
+	inventory "cardwise/backend/internal/inventory/service"
+	"cardwise/backend/internal/shared/card"
 	social "cardwise/backend/internal/social/service"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -33,16 +35,42 @@ type requestInput struct {
 	ID string `path:"id" format:"uuid" doc:"Friend request UUID"`
 }
 
+type userInput struct {
+	ID string `path:"id" format:"uuid" doc:"User UUID"`
+}
+
+type collectionInput struct {
+	ID       string `path:"id" format:"uuid" doc:"User UUID of the friend"`
+	Q        string `query:"q" maxLength:"120" doc:"Card name, set name or card number"`
+	Limit    int32  `query:"limit" default:"30" minimum:"1" maximum:"100"`
+	CardType string `query:"type" maxLength:"80"`
+	Variant  string `query:"variant" maxLength:"120"`
+	Rarity   string `query:"rarity" maxLength:"120"`
+	Sort     string `query:"sort" default:"name" enum:"name,newest"`
+	Offset   int32  `query:"offset" default:"0" minimum:"0" maximum:"2147483647"`
+}
+
+type collectionEntryBody struct {
+	ID        string                `json:"id" format:"uuid" doc:"Collection entry UUID"`
+	Variant   card.PricelessVariant `json:"variant"`
+	Quantity  int32                 `json:"quantity" minimum:"1" maximum:"9999"`
+	AddedAt   time.Time             `json:"addedAt"`
+	UpdatedAt time.Time             `json:"updatedAt"`
+	Card      card.PricelessCard    `json:"card" doc:"Catalog card without any prices"`
+}
+
 type friendInput struct {
 	UserID string `path:"userId" format:"uuid" doc:"Friend's user UUID"`
 }
 
 type (
-	friendsOutput  struct{ Body []social.Friend }
-	requestsOutput struct{ Body social.FriendRequests }
-	searchOutput   struct{ Body []social.SearchResult }
-	requestOutput  struct{ Body social.FriendRequest }
-	sendOutput     struct {
+	profileOutput    struct{ Body social.Profile }
+	collectionOutput struct{ Body []collectionEntryBody }
+	friendsOutput    struct{ Body []social.Friend }
+	requestsOutput   struct{ Body social.FriendRequests }
+	searchOutput     struct{ Body []social.SearchResult }
+	requestOutput    struct{ Body social.FriendRequest }
+	sendOutput       struct {
 		Status int
 		Body   social.FriendRequest
 	}
@@ -50,6 +78,7 @@ type (
 
 func Register(h huma.API, svc *social.Service, logger *zap.Logger) {
 	registerFriends(h, svc, logger)
+	registerProfiles(h, svc, logger)
 
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
 		OperationID: "search-users",
@@ -256,6 +285,76 @@ func registerFriends(h huma.API, svc *social.Service, logger *zap.Logger) {
 	})
 }
 
+func registerProfiles(h huma.API, svc *social.Service, logger *zap.Logger) {
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "get-user-profile",
+		Method:      http.MethodGet,
+		Path:        "/v1/users/{id}",
+		Summary:     "Get a collector profile",
+		Description: "Card counts and the friendship state seen from the authenticated user. " +
+			"Never contains prices or the collection value.",
+		Tags:   []string{"Friends"},
+		Errors: []int{400, 401, 404, 422},
+	}), func(ctx context.Context, in *userInput) (*profileOutput, error) {
+		viewerID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		id, err := parseID(in.ID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		profile, err := svc.Profile(ctx, viewerID, id)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &profileOutput{Body: profile}, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "list-friend-collection",
+		Method:      http.MethodGet,
+		Path:        "/v1/users/{id}/collection",
+		Summary:     "List a friend's collection",
+		Description: "Read-only, with the same filters and paging as /v1/collection. " +
+			"Only confirmed friends can load it. Never contains prices.",
+		Tags:   []string{"Friends"},
+		Errors: []int{400, 401, 403, 404, 422},
+	}), func(ctx context.Context, in *collectionInput) (*collectionOutput, error) {
+		viewerID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ownerID, err := parseID(in.ID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		entries, err := svc.FriendCollection(ctx, viewerID, ownerID, inventory.ListParams{
+			Query: in.Q, CardType: in.CardType, Rarity: in.Rarity, Variant: in.Variant,
+			Sort: in.Sort, Limit: in.Limit, Offset: in.Offset,
+		})
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		result := make([]collectionEntryBody, 0, len(entries))
+		for _, e := range entries {
+			result = append(result, collectionEntryBody{
+				ID:        e.ID.String(),
+				Variant:   card.PricelessVariantOutput(e.Variant),
+				Quantity:  e.Quantity,
+				AddedAt:   e.CreatedAt,
+				UpdatedAt: e.UpdatedAt,
+				Card:      card.PricelessCardOutput(e.Card),
+			})
+		}
+		return &collectionOutput{Body: result}, nil
+	})
+}
+
 func parseID(raw string) (uuid.UUID, error) {
 	id, err := uuid.Parse(raw)
 	if err != nil || len(raw) != 36 || id == uuid.Nil {
@@ -271,6 +370,7 @@ func publicError(err error, logger *zap.Logger) error {
 	case errors.Is(err, social.ErrInvalidQuery), errors.Is(err, social.ErrSelfRequest):
 		return huma.Error400BadRequest(err.Error())
 	case errors.Is(err, social.ErrUsernameRequired),
+		errors.Is(err, social.ErrNotFriends),
 		errors.Is(err, social.ErrNotReceiver),
 		errors.Is(err, social.ErrNotSender):
 		return huma.Error403Forbidden(err.Error())

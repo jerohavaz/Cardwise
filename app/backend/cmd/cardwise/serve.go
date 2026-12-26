@@ -85,7 +85,7 @@ func runServe(ctx context.Context) error {
 	}()
 
 	inventory := inventoryservice.New(db.New(pool))
-	social := socialservice.New(pool)
+	social := socialservice.New(pool, inventory)
 	return api.Serve(
 		ctx,
 		cfg.HTTPAddr,
