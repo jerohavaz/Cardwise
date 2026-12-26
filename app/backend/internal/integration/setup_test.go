@@ -150,6 +150,7 @@ func setup(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
+	inventory := inventoryservice.New(db.New(pool))
 	return &fixture{
 		t:      t,
 		ctx:    ctx,
@@ -164,8 +165,8 @@ func setup(t *testing.T) *fixture {
 			verifier,
 			logger,
 			catalogservice.New(catalogstore.NewStore(pool), nil, nil, logger),
-			inventoryservice.New(db.New(pool)),
-			socialservice.New(pool),
+			inventory,
+			socialservice.New(pool, inventory),
 			true,
 		),
 	}
