@@ -224,3 +224,74 @@ func TestFriendListAndRemoval(t *testing.T) {
 	f.sendRequest(bob, alice.id, 201)
 	f.http(http.MethodGet, "/v1/friends", nil, "", 401)
 }
+
+type profileBody struct {
+	TotalCards  int64  `json:"totalCards"`
+	UniqueCards int64  `json:"uniqueCards"`
+	Friendship  string `json:"friendship"`
+}
+
+func (f *fixture) profile(viewer member, id uuid.UUID) profileBody {
+	f.t.Helper()
+	return decode[profileBody](
+		f.t,
+		f.http(http.MethodGet, "/v1/users/"+id.String(), nil, viewer.access, 200),
+	)
+}
+
+func TestCollectorProfileAndFriendCollection(t *testing.T) {
+	f := setup(t)
+	cards := seedCollectionCards(f)
+	alice := f.member("alice")
+	bob := f.member("bob")
+	f.addToCollection(
+		alice.access,
+		map[string]any{"variantId": cards["Pikachu"], "quantity": 3},
+		201,
+	)
+	f.addToCollection(alice.access, map[string]any{"variantId": cards["Glurak-ex"]}, 201)
+	collection := "/v1/users/" + alice.id.String() + "/collection"
+
+	got := f.profile(bob, alice.id)
+	if got.TotalCards != 4 || got.UniqueCards != 2 || got.Friendship != "none" {
+		t.Fatalf("unexpected profile %+v", got)
+	}
+	f.http(http.MethodGet, collection, nil, bob.access, 403)
+
+	req := f.sendRequest(bob, alice.id, 201)
+	if f.profile(bob, alice.id).Friendship != "request_sent" ||
+		f.profile(alice, bob.id).Friendship != "request_received" {
+		t.Fatal("unexpected pending friendship state")
+	}
+	f.http(http.MethodGet, collection, nil, bob.access, 403)
+
+	f.http(http.MethodPost, "/v1/friends/requests/"+req.ID+"/accept", nil, alice.access, 200)
+	if f.profile(bob, alice.id).Friendship != "friends" {
+		t.Fatal("unexpected accepted friendship state")
+	}
+	rec := f.http(http.MethodGet, collection, nil, bob.access, 200)
+	for _, field := range []string{"pricing", "referencePricing", "trend", "Value"} {
+		if strings.Contains(rec.Body.String(), field) {
+			t.Fatalf("friend collection contains %q", field)
+		}
+	}
+	if entries := decode[[]collectionEntry](t, rec); len(entries) != 2 {
+		t.Fatalf("got %d entries, want 2", len(entries))
+	}
+	filtered := decode[[]collectionEntry](
+		t,
+		f.http(http.MethodGet, collection+"?q=Pikachu&limit=1", nil, bob.access, 200),
+	)
+	if len(filtered) != 1 || filtered[0].Card.Data.Name != "Pikachu" || filtered[0].Quantity != 3 {
+		t.Fatalf("unexpected filtered collection %+v", filtered)
+	}
+	f.http(http.MethodGet, collection+"?sort=price_desc", nil, bob.access, 422)
+
+	missing := uuid.New().String()
+	f.http(http.MethodGet, "/v1/users/"+missing, nil, bob.access, 404)
+	f.http(http.MethodGet, "/v1/users/"+missing+"/collection", nil, bob.access, 404)
+
+	f.http(http.MethodDelete, "/v1/friends/"+alice.id.String(), nil, bob.access, 204)
+	f.http(http.MethodGet, collection, nil, bob.access, 403)
+	f.http(http.MethodGet, collection, nil, "", 401)
+}
