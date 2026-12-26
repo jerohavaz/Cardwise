@@ -15,7 +15,7 @@ import (
 
 // Writes the OpenAPI spec served at /openapi-3.0.json to stdout.
 func runOpenAPI() error {
-	router := api.Router(nil, nil, zap.NewNop(), nil, nil, true)
+	router := api.Router(nil, nil, zap.NewNop(), nil, nil, nil, true)
 	rec := httptest.NewRecorder()
 	router.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/openapi-3.0.json", nil))
 	if rec.Code != http.StatusOK {
