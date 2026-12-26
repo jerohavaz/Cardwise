@@ -35,6 +35,28 @@ func (q *Queries) AcceptFriendRequest(ctx context.Context, id uuid.UUID) (Friend
 	return i, err
 }
 
+const areFriends = `-- name: AreFriends :one
+SELECT EXISTS (
+    SELECT 1
+    FROM friendships
+    WHERE status = 'accepted'
+      AND LEAST(sender_id, receiver_id) = LEAST($1::uuid, $2::uuid)
+      AND GREATEST(sender_id, receiver_id) = GREATEST($1::uuid, $2::uuid)
+)::boolean AS friends
+`
+
+type AreFriendsParams struct {
+	A uuid.UUID
+	B uuid.UUID
+}
+
+func (q *Queries) AreFriends(ctx context.Context, arg AreFriendsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, areFriends, arg.A, arg.B)
+	var friends bool
+	err := row.Scan(&friends)
+	return friends, err
+}
+
 const deleteFriendship = `-- name: DeleteFriendship :exec
 DELETE FROM friendships
 WHERE id = $1::uuid
@@ -63,6 +85,62 @@ func (q *Queries) DeleteFriendshipBetween(ctx context.Context, arg DeleteFriends
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const getProfile = `-- name: GetProfile :one
+SELECT
+    u.id,
+    u.username,
+    (
+        SELECT COALESCE(SUM(e.quantity), 0)
+        FROM inventory_entries e
+        WHERE e.user_id = u.id
+    )::bigint AS total_cards,
+    (
+        SELECT COUNT(*)
+        FROM inventory_entries e
+        WHERE e.user_id = u.id
+    )::bigint AS unique_cards,
+    f.id AS friendship_id,
+    f.sender_id AS friendship_sender_id,
+    f.status AS friendship_status
+FROM users u
+LEFT JOIN friendships f
+    ON LEAST(f.sender_id, f.receiver_id) = LEAST(u.id, $1::uuid)
+   AND GREATEST(f.sender_id, f.receiver_id) = GREATEST(u.id, $1::uuid)
+WHERE u.id = $2::uuid
+  AND u.is_active
+  AND u.username IS NOT NULL
+`
+
+type GetProfileParams struct {
+	ViewerID uuid.UUID
+	UserID   uuid.UUID
+}
+
+type GetProfileRow struct {
+	ID                 uuid.UUID
+	Username           *string
+	TotalCards         int64
+	UniqueCards        int64
+	FriendshipID       *uuid.UUID
+	FriendshipSenderID *uuid.UUID
+	FriendshipStatus   *string
+}
+
+func (q *Queries) GetProfile(ctx context.Context, arg GetProfileParams) (GetProfileRow, error) {
+	row := q.db.QueryRow(ctx, getProfile, arg.ViewerID, arg.UserID)
+	var i GetProfileRow
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.TotalCards,
+		&i.UniqueCards,
+		&i.FriendshipID,
+		&i.FriendshipSenderID,
+		&i.FriendshipStatus,
+	)
+	return i, err
 }
 
 const getSocialUser = `-- name: GetSocialUser :one
