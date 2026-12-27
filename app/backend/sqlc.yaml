@@ -6,10 +6,12 @@ sql:
       - migrations/identity
       - migrations/catalog
       - migrations/inventory
+      - migrations/social
     queries:
       - internal/database/queries/identity
       - internal/database/queries/catalog
       - internal/database/queries/inventory
+      - internal/database/queries/social
 
     gen:
       go:

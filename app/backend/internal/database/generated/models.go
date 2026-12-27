@@ -35,6 +35,15 @@ type EmailChangeRequest struct {
 	CreatedAt    time.Time
 }
 
+type Friendship struct {
+	ID         uuid.UUID
+	SenderID   uuid.UUID
+	ReceiverID uuid.UUID
+	Status     string
+	CreatedAt  time.Time
+	AcceptedAt *time.Time
+}
+
 type User struct {
 	ID              uuid.UUID
 	Email           string
