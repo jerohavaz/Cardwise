@@ -44,20 +44,63 @@ type TradeItem struct {
 }
 
 type TradeOffer struct {
-	ID              string      `json:"id" format:"uuid" doc:"Trade offer UUID"`
-	Status          string      `json:"status" enum:"pending,accepted,declined,cancelled,countered"`
-	Direction       string      `json:"direction" enum:"incoming,outgoing" doc:"Seen from the authenticated user"`
-	Sender          TradeUser   `json:"sender"`
-	Receiver        TradeUser   `json:"receiver"`
-	Message         *string     `json:"message" doc:"null if no message was added"`
-	CounteredFromID *string     `json:"counteredFromId" format:"uuid" doc:"Offer this one answers; null if it is not a counter offer"`
-	Give            []TradeItem `json:"give" doc:"Cards the sender gives"`
-	Get             []TradeItem `json:"get" doc:"Cards the receiver gives"`
-	CreatedAt       time.Time   `json:"createdAt"`
-	UpdatedAt       time.Time   `json:"updatedAt"`
+	ID              string              `json:"id" format:"uuid" doc:"Trade offer UUID"`
+	Status          string              `json:"status" enum:"pending,accepted,declined,cancelled,countered"`
+	Direction       string              `json:"direction" enum:"incoming,outgoing" doc:"Seen from the authenticated user"`
+	Sender          TradeUser           `json:"sender"`
+	Receiver        TradeUser           `json:"receiver"`
+	Message         *string             `json:"message" doc:"null if no message was added"`
+	CounteredFromID *string             `json:"counteredFromId" format:"uuid" doc:"Offer this one answers; null if it is not a counter offer"`
+	CounterOfferID  *string             `json:"counterOfferId" format:"uuid" doc:"Offer that answered this one; null if it was not countered"`
+	History         []TradeHistoryEntry `json:"history" doc:"Earlier offers this one counters, oldest first"`
+	Give            []TradeItem         `json:"give" doc:"Cards the sender gives"`
+	Get             []TradeItem         `json:"get" doc:"Cards the receiver gives"`
+	CreatedAt       time.Time           `json:"createdAt"`
+	UpdatedAt       time.Time           `json:"updatedAt"`
 }
 
-type createOutput struct{ Body TradeOffer }
+type TradeHistoryEntry struct {
+	ID        string    `json:"id" format:"uuid" doc:"Earlier trade offer UUID"`
+	Status    string    `json:"status" enum:"pending,accepted,declined,cancelled,countered"`
+	Direction string    `json:"direction" enum:"incoming,outgoing" doc:"Seen from the authenticated user"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+type TradeThumbnail struct {
+	CardID   string  `json:"cardId" format:"uuid"`
+	Name     string  `json:"name"`
+	ImageLow *string `json:"imageLow"`
+	Quantity int32   `json:"quantity" minimum:"1" maximum:"9999"`
+}
+
+type TradeOfferSummary struct {
+	ID        string           `json:"id" format:"uuid" doc:"Trade offer UUID"`
+	Status    string           `json:"status" enum:"pending,accepted,declined,cancelled,countered"`
+	Direction string           `json:"direction" enum:"incoming,outgoing" doc:"Seen from the authenticated user"`
+	User      TradeUser        `json:"user" doc:"The other user"`
+	Give      []TradeThumbnail `json:"give" doc:"Cards the sender gives"`
+	Get       []TradeThumbnail `json:"get" doc:"Cards the receiver gives"`
+	CreatedAt time.Time        `json:"createdAt"`
+	UpdatedAt time.Time        `json:"updatedAt"`
+}
+
+type listInput struct {
+	Box    string `query:"box" required:"true" enum:"incoming,sent,done" doc:"incoming and sent: open offers; done: accepted, declined, cancelled or countered"`
+	Limit  int32  `query:"limit" default:"20" minimum:"1" maximum:"50"`
+	Offset int32  `query:"offset" default:"0" minimum:"0" maximum:"2147483647"`
+}
+
+type offerInput struct {
+	ID string `path:"id" format:"uuid" doc:"Trade offer UUID"`
+}
+
+type (
+	createOutput struct{ Body TradeOffer }
+	offerOutput  struct{ Body TradeOffer }
+	listOutput   struct{ Body []TradeOfferSummary }
+	countsOutput struct{ Body trading.Counts }
+)
 
 func Register(h huma.API, svc *trading.Service, logger *zap.Logger) {
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
@@ -101,20 +144,122 @@ func Register(h huma.API, svc *trading.Service, logger *zap.Logger) {
 		}
 		return &createOutput{Body: toOffer(offer, userID)}, nil
 	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "list-trade-offers",
+		Method:      http.MethodGet,
+		Path:        "/v1/trades",
+		Summary:     "List the authenticated user's trade offers",
+		Description: "incoming and sent are ordered by creation, newest first; done by last change.",
+		Tags:        []string{"Trades"},
+		Errors:      []int{400, 401, 422},
+	}), func(ctx context.Context, in *listInput) (*listOutput, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		offers, err := svc.List(ctx, userID, trading.ListParams{
+			Box: in.Box, Limit: in.Limit, Offset: in.Offset,
+		})
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		result := make([]TradeOfferSummary, 0, len(offers))
+		for _, o := range offers {
+			result = append(result, TradeOfferSummary{
+				ID:        o.ID.String(),
+				Status:    o.Status,
+				Direction: direction(o.SenderID, userID),
+				User:      TradeUser{ID: o.Other.ID.String(), Username: o.Other.Username},
+				Give:      toThumbnails(o.Give),
+				Get:       toThumbnails(o.Get),
+				CreatedAt: o.CreatedAt,
+				UpdatedAt: o.UpdatedAt,
+			})
+		}
+		return &listOutput{Body: result}, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "get-trade-offer-counts",
+		Method:      http.MethodGet,
+		Path:        "/v1/trades/counts",
+		Summary:     "Count the authenticated user's open trade offers",
+		Tags:        []string{"Trades"},
+		Errors:      []int{401},
+	}), func(ctx context.Context, in *struct{}) (*countsOutput, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		counts, err := svc.Counts(ctx, userID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &countsOutput{Body: counts}, nil
+	})
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID: "get-trade-offer",
+		Method:      http.MethodGet,
+		Path:        "/v1/trades/{id}",
+		Summary:     "Get a trade offer",
+		Description: "Only the sender and the receiver can read an offer; others get 404.",
+		Tags:        []string{"Trades"},
+		Errors:      []int{400, 401, 404, 422},
+	}), func(ctx context.Context, in *offerInput) (*offerOutput, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		id, err := parseID(in.ID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		offer, err := svc.Get(ctx, userID, id)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &offerOutput{Body: toOffer(offer, userID)}, nil
+	})
+}
+
+func direction(senderID, viewerID uuid.UUID) string {
+	if senderID == viewerID {
+		return "outgoing"
+	}
+	return "incoming"
+}
+
+func toThumbnails(items []trading.Thumbnail) []TradeThumbnail {
+	result := make([]TradeThumbnail, 0, len(items))
+	for _, item := range items {
+		output := card.CardOutput(item.Card)
+		result = append(result, TradeThumbnail{
+			CardID:   output.ID,
+			Name:     output.Data.Name,
+			ImageLow: output.ImageLow,
+			Quantity: item.Quantity,
+		})
+	}
+	return result
 }
 
 func toOffer(o trading.Offer, viewerID uuid.UUID) TradeOffer {
-	direction := "incoming"
-	if o.Sender.ID == viewerID {
-		direction = "outgoing"
-	}
 	result := TradeOffer{
 		ID:        o.ID.String(),
 		Status:    o.Status,
-		Direction: direction,
+		Direction: direction(o.Sender.ID, viewerID),
 		Sender:    TradeUser{ID: o.Sender.ID.String(), Username: o.Sender.Username},
 		Receiver:  TradeUser{ID: o.Receiver.ID.String(), Username: o.Receiver.Username},
 		Message:   o.Message,
+		History:   []TradeHistoryEntry{},
 		Give:      toItems(o.Give),
 		Get:       toItems(o.Get),
 		CreatedAt: o.CreatedAt,
@@ -123,6 +268,19 @@ func toOffer(o trading.Offer, viewerID uuid.UUID) TradeOffer {
 	if o.CounteredFromID != nil {
 		id := o.CounteredFromID.String()
 		result.CounteredFromID = &id
+	}
+	if o.CounterOfferID != nil {
+		id := o.CounterOfferID.String()
+		result.CounterOfferID = &id
+	}
+	for _, entry := range o.History {
+		result.History = append(result.History, TradeHistoryEntry{
+			ID:        entry.ID.String(),
+			Status:    entry.Status,
+			Direction: direction(entry.SenderID, viewerID),
+			CreatedAt: entry.CreatedAt,
+			UpdatedAt: entry.UpdatedAt,
+		})
 	}
 	return result
 }
@@ -163,7 +321,8 @@ func publicError(err error, logger *zap.Logger) error {
 	switch {
 	case errors.Is(err, trading.ErrInvalidID):
 		return huma.Error400BadRequest("invalid ID")
-	case errors.Is(err, trading.ErrSelfTrade),
+	case errors.Is(err, trading.ErrInvalidBox),
+		errors.Is(err, trading.ErrSelfTrade),
 		errors.Is(err, trading.ErrNoItems),
 		errors.Is(err, trading.ErrTooManyItems),
 		errors.Is(err, trading.ErrInvalidQuantity),
