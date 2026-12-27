@@ -167,11 +167,26 @@
     <!-- Freunde -->
     <string name="friends_eyebrow">Cardwise / Freunde</string>
     <string name="friends_subtitle">Zusammen macht Sammeln mehr Spaß.</string>
-    <string name="friends_search_placeholder">Name oder Benutzername</string>
+    <string name="friends_search_placeholder">Benutzername</string>
     <string name="friends_view_mine">Meine Freunde</string>
-    <string name="friends_view_discover">Entdecken</string>
+    <string name="friends_view_friends">Freunde (%1$d)</string>
     <string name="friends_empty_title">Keine Freunde gefunden</string>
-    <string name="friends_empty_message">Versuche einen anderen Suchbegriff oder wechsle die Ansicht.</string>
+    <string name="friends_empty_message">Versuche einen anderen Benutzernamen.</string>
+    <string name="friends_none_title">Noch keine Freunde</string>
+    <string name="friends_none_message">Suche oben nach dem Benutzernamen anderer Sammler.</string>
+    <string name="friends_error_title">Freunde nicht geladen</string>
+    <string name="friends_no_requests_title">Keine Anfragen</string>
+    <string name="friends_no_requests_message">Hier erscheinen Anfragen, die du bekommst oder sendest.</string>
+    <string name="friends_requests">Anfragen (%1$d)</string>
+    <string name="friends_since">Freunde seit %1$s</string>
+    <string name="friends_request_received">Möchte mit dir befreundet sein</string>
+    <string name="friends_request_sent">Anfrage gesendet</string>
+    <string name="friends_send">Anfrage senden</string>
+    <string name="friends_accept">Annehmen</string>
+    <string name="friends_decline">Ablehnen</string>
+    <string name="friends_cancel">Zurückziehen</string>
+    <string name="friends_are_friends">Befreundet</string>
+    <string name="friends_others">Weitere Sammler</string>
 
     <!-- Profil -->
     <string name="profile_eyebrow">Cardwise / Profil</string>
