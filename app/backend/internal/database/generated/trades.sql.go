@@ -12,6 +12,27 @@ import (
 	"github.com/google/uuid"
 )
 
+const countOpenTradeOffers = `-- name: CountOpenTradeOffers :one
+SELECT
+    COUNT(*) FILTER (WHERE receiver_id = $1::uuid)::bigint AS incoming,
+    COUNT(*) FILTER (WHERE sender_id = $1::uuid)::bigint AS sent
+FROM trade_offers
+WHERE status = 'pending'
+  AND (sender_id = $1::uuid OR receiver_id = $1::uuid)
+`
+
+type CountOpenTradeOffersRow struct {
+	Incoming int64
+	Sent     int64
+}
+
+func (q *Queries) CountOpenTradeOffers(ctx context.Context, userID uuid.UUID) (CountOpenTradeOffersRow, error) {
+	row := q.db.QueryRow(ctx, countOpenTradeOffers, userID)
+	var i CountOpenTradeOffersRow
+	err := row.Scan(&i.Incoming, &i.Sent)
+	return i, err
+}
+
 const getOwnedQuantities = `-- name: GetOwnedQuantities :many
 SELECT variant_id, quantity
 FROM inventory_entries
@@ -59,11 +80,13 @@ SELECT
     o.status,
     o.message,
     o.countered_from_id,
+    counter.id AS counter_offer_id,
     o.created_at,
     o.updated_at
 FROM trade_offers o
 JOIN users s ON s.id = o.sender_id
 JOIN users r ON r.id = o.receiver_id
+LEFT JOIN trade_offers counter ON counter.countered_from_id = o.id
 WHERE o.id = $1::uuid
 `
 
@@ -76,6 +99,7 @@ type GetTradeOfferRow struct {
 	Status           string
 	Message          *string
 	CounteredFromID  *uuid.UUID
+	CounterOfferID   *uuid.UUID
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
 }
@@ -92,6 +116,7 @@ func (q *Queries) GetTradeOffer(ctx context.Context, id uuid.UUID) (GetTradeOffe
 		&i.Status,
 		&i.Message,
 		&i.CounteredFromID,
+		&i.CounterOfferID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -175,6 +200,55 @@ func (q *Queries) InsertTradeOfferItem(ctx context.Context, arg InsertTradeOffer
 	return err
 }
 
+const listTradeOfferHistory = `-- name: ListTradeOfferHistory :many
+WITH RECURSIVE chain AS (
+    SELECT p.id, p.sender_id, p.status, p.countered_from_id, p.created_at, p.updated_at, 1 AS depth
+    FROM trade_offers p
+    WHERE p.id = (SELECT o.countered_from_id FROM trade_offers o WHERE o.id = $1::uuid)
+    UNION ALL
+    SELECT p.id, p.sender_id, p.status, p.countered_from_id, p.created_at, p.updated_at, chain.depth + 1
+    FROM trade_offers p
+    JOIN chain ON p.id = chain.countered_from_id
+)
+SELECT id, sender_id, status, created_at, updated_at
+FROM chain
+ORDER BY depth DESC
+`
+
+type ListTradeOfferHistoryRow struct {
+	ID        uuid.UUID
+	SenderID  uuid.UUID
+	Status    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+func (q *Queries) ListTradeOfferHistory(ctx context.Context, id uuid.UUID) ([]ListTradeOfferHistoryRow, error) {
+	rows, err := q.db.Query(ctx, listTradeOfferHistory, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTradeOfferHistoryRow{}
+	for rows.Next() {
+		var i ListTradeOfferHistoryRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SenderID,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTradeOfferItems = `-- name: ListTradeOfferItems :many
 SELECT
     i.side,
@@ -209,6 +283,129 @@ func (q *Queries) ListTradeOfferItems(ctx context.Context, offerID uuid.UUID) ([
 			&i.Quantity,
 			&i.Variant,
 			&i.Card,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTradeOfferThumbnails = `-- name: ListTradeOfferThumbnails :many
+SELECT
+    i.offer_id,
+    i.side,
+    i.quantity,
+    c.card::jsonb AS card
+FROM trade_offer_items i
+JOIN catalog_card_variants v ON v.id = i.variant_id
+JOIN catalog_card_details c ON c.id = v.card_id
+WHERE i.offer_id = ANY($1::uuid[])
+ORDER BY i.offer_id, i.side, lower(c.name), v.id
+`
+
+type ListTradeOfferThumbnailsRow struct {
+	OfferID  uuid.UUID
+	Side     string
+	Quantity int32
+	Card     []byte
+}
+
+func (q *Queries) ListTradeOfferThumbnails(ctx context.Context, offerIds []uuid.UUID) ([]ListTradeOfferThumbnailsRow, error) {
+	rows, err := q.db.Query(ctx, listTradeOfferThumbnails, offerIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTradeOfferThumbnailsRow{}
+	for rows.Next() {
+		var i ListTradeOfferThumbnailsRow
+		if err := rows.Scan(
+			&i.OfferID,
+			&i.Side,
+			&i.Quantity,
+			&i.Card,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTradeOffers = `-- name: ListTradeOffers :many
+SELECT
+    o.id,
+    o.sender_id,
+    o.status,
+    o.created_at,
+    o.updated_at,
+    u.id AS other_id,
+    u.username AS other_username
+FROM trade_offers o
+JOIN users u
+    ON u.id = CASE
+        WHEN o.sender_id = $1::uuid THEN o.receiver_id
+        ELSE o.sender_id
+    END
+WHERE CASE $2::text
+    WHEN 'incoming' THEN o.receiver_id = $1::uuid AND o.status = 'pending'
+    WHEN 'sent' THEN o.sender_id = $1::uuid AND o.status = 'pending'
+    ELSE (o.sender_id = $1::uuid OR o.receiver_id = $1::uuid)
+        AND o.status <> 'pending'
+END
+ORDER BY
+    CASE WHEN $2::text = 'done' THEN o.updated_at ELSE o.created_at END DESC,
+    o.id
+LIMIT $4::integer
+OFFSET $3::integer
+`
+
+type ListTradeOffersParams struct {
+	UserID     uuid.UUID
+	Box        string
+	PageOffset int32
+	PageLimit  int32
+}
+
+type ListTradeOffersRow struct {
+	ID            uuid.UUID
+	SenderID      uuid.UUID
+	Status        string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	OtherID       uuid.UUID
+	OtherUsername *string
+}
+
+func (q *Queries) ListTradeOffers(ctx context.Context, arg ListTradeOffersParams) ([]ListTradeOffersRow, error) {
+	rows, err := q.db.Query(ctx, listTradeOffers,
+		arg.UserID,
+		arg.Box,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTradeOffersRow{}
+	for rows.Next() {
+		var i ListTradeOffersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SenderID,
+			&i.Status,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.OtherID,
+			&i.OtherUsername,
 		); err != nil {
 			return nil, err
 		}
