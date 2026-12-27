@@ -41,6 +41,8 @@ import cardwise.collection.CollectionViewModel
 import cardwise.details.CardDetailsScreen
 import cardwise.details.CardDetailsViewModel
 import cardwise.details.OwnedVariant
+import cardwise.friends.FriendsScreen
+import cardwise.friends.FriendsViewModel
 import cardwise.manual.ManualAddScreen
 import cardwise.manual.ManualAddViewModel
 import cardwise.pokedex.PokedexScreen
@@ -77,6 +79,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     val hidesBarOnScroll = when (tab) {
         MainTab.Pokedex -> pokedexCardId == null
         MainTab.Collection -> collectionPage == CollectionPage.Overview
+        MainTab.Friends -> false
         MainTab.Profile -> false
     }
     val density = LocalDensity.current
@@ -166,6 +169,9 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                             onBack = { collectionPage = detailsBack },
                         )
                     }
+                }
+                MainTab.Friends -> key(barTaps) {
+                    FriendsScreen(viewModel = viewModel(key = "friends-$username") { FriendsViewModel(api) })
                 }
                 MainTab.Profile -> ProfileScreen(username, email, onLogout)
             }

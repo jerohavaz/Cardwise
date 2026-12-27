@@ -4,6 +4,7 @@ import cardwise.api.generated.apis.AuthenticationApi
 import cardwise.api.generated.apis.CatalogApi
 import cardwise.api.generated.apis.CatalogApi.SortSearchCatalog
 import cardwise.api.generated.apis.CollectionApi
+import cardwise.api.generated.apis.FriendsApi
 import cardwise.api.generated.apis.SessionsApi
 import cardwise.api.generated.apis.UsersApi
 import cardwise.api.generated.models.AddInputBody
@@ -14,9 +15,13 @@ import cardwise.api.generated.models.ChangeInputBody
 import cardwise.api.generated.models.ClaimUsernameInputBody
 import cardwise.api.generated.models.EntryBody
 import cardwise.api.generated.models.Filters
+import cardwise.api.generated.models.Friend
+import cardwise.api.generated.models.FriendRequests
 import cardwise.api.generated.models.GetMeOutputBody
 import cardwise.api.generated.models.PriceSnapshot
 import cardwise.api.generated.models.RefreshInputBody
+import cardwise.api.generated.models.SearchResult
+import cardwise.api.generated.models.SendInputBody
 import cardwise.api.generated.models.Summary
 import cardwise.api.generated.models.VerifyInputBody
 import cardwise.api.generated.models.VerifyOutputBody
@@ -42,6 +47,7 @@ class Api(baseUrl: String, private val store: TokenStore) {
     private val sessions = SessionsApi(baseUrl, client)
     private val collection = CollectionApi(baseUrl, client)
     private val catalog = CatalogApi(baseUrl, client)
+    private val friends = FriendsApi(baseUrl, client)
 
     /** Sends a 6-digit sign-in code to the email address. */
     suspend fun requestCode(email: String): ChallengeBody =
@@ -127,6 +133,38 @@ class Api(baseUrl: String, private val store: TokenStore) {
     /** Removes an entry from the collection. */
     suspend fun removeEntry(entryId: String) {
         collection.deleteCollectionEntry(entryId)
+    }
+
+    /** Returns the user's friends, ordered by username. */
+    suspend fun listFriends(): List<Friend> =
+        friends.listFriends().body()
+
+    /** Returns the open friend requests, split into incoming and outgoing. */
+    suspend fun listFriendRequests(): FriendRequests =
+        friends.listFriendRequests().body()
+
+    /** Searches other users by part of their username, with the friendship to each; at most 20. */
+    suspend fun searchUsers(query: String): List<SearchResult> =
+        friends.searchUsers(query).body()
+
+    /** Sends a friend request; accepts the other user's request instead if there is one. */
+    suspend fun sendFriendRequest(userId: String) {
+        friends.sendFriendRequest(SendInputBody(userId))
+    }
+
+    /** Accepts a friend request sent to the user. */
+    suspend fun acceptFriendRequest(requestId: String) {
+        friends.acceptFriendRequest(requestId)
+    }
+
+    /** Declines a friend request sent to the user. */
+    suspend fun declineFriendRequest(requestId: String) {
+        friends.declineFriendRequest(requestId)
+    }
+
+    /** Withdraws a friend request the user sent. */
+    suspend fun cancelFriendRequest(requestId: String) {
+        friends.cancelFriendRequest(requestId)
     }
 
     /** Makes the client load the tokens from the store again. */

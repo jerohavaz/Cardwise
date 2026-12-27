@@ -34,12 +34,14 @@ import org.jetbrains.compose.resources.stringResource
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.nav_pokedex
 import cardwise.shared.generated.resources.nav_collection
+import cardwise.shared.generated.resources.nav_friends
 import cardwise.shared.generated.resources.nav_profile
 
 /** The main tabs of the app. */
 enum class MainTab(val label: StringResource, val icon: CardwiseIcon) {
     Pokedex(Res.string.nav_pokedex, CardwiseIcon.Home),
     Collection(Res.string.nav_collection, CardwiseIcon.Layers),
+    Friends(Res.string.nav_friends, CardwiseIcon.Users),
     Profile(Res.string.nav_profile, CardwiseIcon.User),
 }
 
