@@ -159,7 +159,7 @@ object AvatarGradients {
 @Composable
 fun PersonRow(
     name: String,
-    subtitle: String,
+    subtitle: String?,
     avatar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
@@ -171,7 +171,9 @@ fun PersonRow(
             avatar()
             Column(Modifier.weight(1f)) {
                 Text(name, style = CardwiseTheme.typography.labelStrong, color = colors.text)
-                Text(subtitle, style = CardwiseTheme.typography.caption, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
+                if (subtitle != null) {
+                    Text(subtitle, style = CardwiseTheme.typography.caption, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
+                }
             }
             trailing?.invoke()
         }
