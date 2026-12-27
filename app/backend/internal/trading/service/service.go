@@ -22,6 +22,13 @@ const (
 	SideGive = "give"
 	SideGet  = "get"
 
+	BoxIncoming = "incoming"
+	BoxSent     = "sent"
+	BoxDone     = "done"
+
+	defaultListLimit = 20
+	maxListLimit     = 50
+
 	MaxQuantity      = 9999
 	MaxItemsPerSide  = 50
 	MaxMessageLength = 500
@@ -42,6 +49,7 @@ var (
 		"your friend does not own enough copies of the requested cards",
 	)
 	ErrOfferNotFound = errors.New("trade offer not found")
+	ErrInvalidBox    = errors.New("box must be incoming, sent or done")
 )
 
 type ItemInput struct {
@@ -82,10 +90,46 @@ type Offer struct {
 	Status          string
 	Message         *string
 	CounteredFromID *uuid.UUID
+	CounterOfferID  *uuid.UUID
+	History         []HistoryEntry
 	Give            []Item
 	Get             []Item
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+}
+
+type HistoryEntry struct {
+	ID        uuid.UUID
+	SenderID  uuid.UUID
+	Status    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Thumbnail struct {
+	Card     card.Card
+	Quantity int32
+}
+
+type OfferSummary struct {
+	ID        uuid.UUID
+	SenderID  uuid.UUID
+	Other     Participant
+	Status    string
+	Give      []Thumbnail
+	Get       []Thumbnail
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type ListParams struct {
+	Box           string
+	Limit, Offset int32
+}
+
+type Counts struct {
+	Incoming int64 `json:"incoming" minimum:"0" doc:"Open offers waiting for the authenticated user"`
+	Sent     int64 `json:"sent" minimum:"0" doc:"Open offers sent by the authenticated user"`
 }
 
 type Repository interface {
@@ -98,6 +142,8 @@ type Repository interface {
 	) (map[uuid.UUID]int32, error)
 	CreateOffer(ctx context.Context, offer NewOffer) (uuid.UUID, error)
 	Offer(ctx context.Context, id uuid.UUID) (Offer, error)
+	ListOffers(ctx context.Context, userID uuid.UUID, p ListParams) ([]OfferSummary, error)
+	CountOpen(ctx context.Context, userID uuid.UUID) (Counts, error)
 }
 
 type Store interface {
@@ -154,6 +200,46 @@ func (s *Service) Create(ctx context.Context, senderID uuid.UUID, p CreateParams
 		return Offer{}, err
 	}
 	return s.store.Repository().Offer(ctx, id)
+}
+
+func (s *Service) Get(ctx context.Context, viewerID, id uuid.UUID) (Offer, error) {
+	if viewerID == uuid.Nil || id == uuid.Nil {
+		return Offer{}, ErrInvalidID
+	}
+	offer, err := s.store.Repository().Offer(ctx, id)
+	if err != nil {
+		return Offer{}, err
+	}
+	if offer.Sender.ID != viewerID && offer.Receiver.ID != viewerID {
+		return Offer{}, ErrOfferNotFound
+	}
+	return offer, nil
+}
+
+func (s *Service) List(
+	ctx context.Context,
+	userID uuid.UUID,
+	p ListParams,
+) ([]OfferSummary, error) {
+	if userID == uuid.Nil {
+		return nil, ErrInvalidID
+	}
+	if p.Box != BoxIncoming && p.Box != BoxSent && p.Box != BoxDone {
+		return nil, ErrInvalidBox
+	}
+	if p.Limit <= 0 {
+		p.Limit = defaultListLimit
+	}
+	p.Limit = min(p.Limit, maxListLimit)
+	p.Offset = max(p.Offset, 0)
+	return s.store.Repository().ListOffers(ctx, userID, p)
+}
+
+func (s *Service) Counts(ctx context.Context, userID uuid.UUID) (Counts, error) {
+	if userID == uuid.Nil {
+		return Counts{}, ErrInvalidID
+	}
+	return s.store.Repository().CountOpen(ctx, userID)
 }
 
 func validateItems(give, get []ItemInput) error {
