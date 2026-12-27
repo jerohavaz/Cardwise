@@ -187,6 +187,20 @@
     <string name="friends_cancel">Zurückziehen</string>
     <string name="friends_are_friends">Befreundet</string>
     <string name="friends_others">Weitere Sammler</string>
+    <string name="collector_title">Sammlerprofil</string>
+    <string name="collector_error_title">Profil nicht geladen</string>
+    <string name="collector_stat_cards">Karten</string>
+    <string name="collector_offer">Angebot erstellen</string>
+    <string name="collector_following">Gefolgt</string>
+    <string name="collector_remove">Entfernen</string>
+    <string name="collector_add">Freund hinzufügen</string>
+    <string name="collector_collection">Sammlung</string>
+    <string name="collector_private_title">Nur für Freunde</string>
+    <string name="collector_private_message">Werdet Freunde, um die Karten von %1$s zu sehen.</string>
+    <string name="collector_empty_title">Noch keine Karten</string>
+    <string name="collector_empty_message">%1$s hat noch keine Karten in der Sammlung.</string>
+    <string name="collector_remove_title">Freund entfernen?</string>
+    <string name="collector_remove_message">%1$s wird aus deinen Freunden entfernt.</string>
 
     <!-- Profil -->
     <string name="profile_eyebrow">Cardwise / Profil</string>
