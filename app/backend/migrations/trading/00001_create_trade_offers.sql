@@ -19,6 +19,10 @@ CREATE INDEX trade_offers_sender_idx
 CREATE INDEX trade_offers_receiver_idx
     ON trade_offers (receiver_id, status, created_at DESC);
 
+CREATE UNIQUE INDEX trade_offers_countered_from_id_key
+    ON trade_offers (countered_from_id)
+    WHERE countered_from_id IS NOT NULL;
+
 CREATE TABLE trade_offer_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     offer_id UUID NOT NULL REFERENCES trade_offers (id) ON DELETE CASCADE,
