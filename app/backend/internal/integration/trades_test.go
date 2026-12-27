@@ -2,6 +2,7 @@ package integration
 
 import (
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -108,4 +109,83 @@ func TestTradeOfferBoxesAndDetails(t *testing.T) {
 	}
 	f.http(http.MethodGet, "/v1/trades/"+incoming, nil, carol.access, 404)
 	f.http(http.MethodGet, "/v1/trades?box=all", nil, alice.access, 422)
+}
+
+func TestAnswerTradeOffers(t *testing.T) {
+	f := setup(t)
+	cards := seedCollectionCards(f)
+	alice := f.member("alice")
+	bob := f.member("bob")
+	f.befriend(alice, bob)
+	f.addToCollection(
+		alice.access,
+		map[string]any{"variantId": cards["Pikachu"], "quantity": 2},
+		201,
+	)
+	f.addToCollection(bob.access, map[string]any{"variantId": cards["Glurak-ex"]}, 201)
+	owned := func(m member, card string) int {
+		return f.count(
+			"SELECT COALESCE(SUM(quantity), 0) FROM inventory_entries WHERE user_id = $1 AND variant_id = $2",
+			m.id,
+			cards[card],
+		)
+	}
+	create := func(from, to member, give, get []tradeItem) string {
+		body := map[string]any{"receiverId": to.id, "give": give, "get": get}
+		return decode[struct {
+			ID string `json:"id"`
+		}](t, f.http(http.MethodPost, "/v1/trades", body, from.access, 201)).ID
+	}
+	path := func(id, verb string) string { return "/v1/trades/" + id + "/" + verb }
+
+	id := create(
+		alice,
+		bob,
+		[]tradeItem{{cards["Pikachu"], 2}},
+		[]tradeItem{{cards["Glurak-ex"], 1}},
+	)
+	f.http(http.MethodPost, path(id, "accept"), nil, alice.access, 403)
+	f.http(http.MethodPost, path(id, "cancel"), nil, bob.access, 403)
+	f.exec("UPDATE inventory_entries SET quantity = 1 WHERE user_id = $1", alice.id)
+	f.http(http.MethodPost, path(id, "accept"), nil, bob.access, 409)
+	if owned(alice, "Pikachu") != 1 || owned(bob, "Glurak-ex") != 1 {
+		t.Fatal("failed accept changed the collections")
+	}
+	f.exec("UPDATE inventory_entries SET quantity = 2 WHERE user_id = $1", alice.id)
+
+	codes := make(chan int, 2)
+	for range 2 {
+		go func() {
+			req := httptest.NewRequest(http.MethodPost, path(id, "accept"), nil).WithContext(f.ctx)
+			req.Header.Set("Authorization", "Bearer "+bob.access)
+			rec := httptest.NewRecorder()
+			f.router.ServeHTTP(rec, req)
+			codes <- rec.Code
+		}()
+	}
+	if a, b := <-codes, <-codes; a+b != 200+409 {
+		t.Fatalf("parallel accepts returned %d and %d", a, b)
+	}
+	if owned(alice, "Pikachu") != 0 || owned(alice, "Glurak-ex") != 1 ||
+		owned(bob, "Pikachu") != 2 ||
+		owned(bob, "Glurak-ex") != 0 {
+		t.Fatal("cards not moved exactly once")
+	}
+	if n := f.count("SELECT count(*) FROM inventory_entries WHERE quantity < 1"); n != 0 {
+		t.Fatal("negative quantity")
+	}
+
+	next := create(bob, alice, []tradeItem{{cards["Pikachu"], 1}}, nil)
+	counter := decode[struct {
+		Sender struct {
+			ID string `json:"id"`
+		} `json:"sender"`
+		CounteredFromID string `json:"counteredFromId"`
+	}](t, f.http(http.MethodPost, path(next, "counter"), map[string]any{
+		"get": []tradeItem{{cards["Pikachu"], 2}},
+	}, alice.access, 201))
+	if counter.Sender.ID != alice.id.String() || counter.CounteredFromID != next {
+		t.Fatalf("unexpected counter offer %+v", counter)
+	}
+	f.http(http.MethodPost, path(next, "decline"), nil, alice.access, 409)
 }
