@@ -95,6 +95,15 @@ type offerInput struct {
 	ID string `path:"id" format:"uuid" doc:"Trade offer UUID"`
 }
 
+type counterInput struct {
+	ID   string `path:"id" format:"uuid" doc:"Trade offer UUID to counter"`
+	Body struct {
+		Give    []TradeItemInput `json:"give,omitempty" maxItems:"50" doc:"Cards the counter offer's sender gives"`
+		Get     []TradeItemInput `json:"get,omitempty" maxItems:"50" doc:"Cards the counter offer's sender wants"`
+		Message string           `json:"message,omitempty" maxLength:"500" doc:"Optional note"`
+	}
+}
+
 type (
 	createOutput struct{ Body TradeOffer }
 	offerOutput  struct{ Body TradeOffer }
@@ -103,6 +112,8 @@ type (
 )
 
 func Register(h huma.API, svc *trading.Service, logger *zap.Logger) {
+	registerAnswers(h, svc, logger)
+
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
 		OperationID:   "create-trade-offer",
 		Method:        http.MethodPost,
@@ -230,6 +241,97 @@ func Register(h huma.API, svc *trading.Service, logger *zap.Logger) {
 	})
 }
 
+func registerAnswers(h huma.API, svc *trading.Service, logger *zap.Logger) {
+	answers := []struct {
+		id, verb, summary, description string
+		run                            func(context.Context, uuid.UUID, uuid.UUID) (trading.Offer, error)
+	}{
+		{
+			"accept-trade-offer", "accept", "Accept a pending trade offer",
+			"Receiver only. Runs in one transaction: checks that both users are still friends " +
+				"and still own enough copies, then moves the cards. Nothing changes if a check fails.",
+			svc.Accept,
+		},
+		{
+			"decline-trade-offer", "decline", "Decline a pending trade offer",
+			"Receiver only. The offer stays in the history.",
+			svc.Decline,
+		},
+		{
+			"cancel-trade-offer", "cancel", "Cancel a pending trade offer",
+			"Sender only. The offer stays in the history.",
+			svc.Cancel,
+		},
+	}
+	for _, a := range answers {
+		huma.Register(h, middleware.RequireAuth(huma.Operation{
+			OperationID: a.id,
+			Method:      http.MethodPost,
+			Path:        "/v1/trades/{id}/" + a.verb,
+			Summary:     a.summary,
+			Description: a.description,
+			Tags:        []string{"Trades"},
+			Errors:      []int{400, 401, 403, 404, 409, 422},
+		}), func(ctx context.Context, in *offerInput) (*offerOutput, error) {
+			userID, err := middleware.AuthenticatedUserID(ctx)
+			if err != nil {
+				return nil, err
+			}
+			id, err := parseID(in.ID)
+			if err != nil {
+				return nil, publicError(err, logger)
+			}
+			ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+			defer cancel()
+			offer, err := a.run(ctx, userID, id)
+			if err != nil {
+				return nil, publicError(err, logger)
+			}
+			return &offerOutput{Body: toOffer(offer, userID)}, nil
+		})
+	}
+
+	huma.Register(h, middleware.RequireAuth(huma.Operation{
+		OperationID:   "counter-trade-offer",
+		Method:        http.MethodPost,
+		Path:          "/v1/trades/{id}/counter",
+		DefaultStatus: http.StatusCreated,
+		Summary:       "Answer a pending trade offer with a counter offer",
+		Description: "Receiver only. Marks the old offer as countered and creates a new pending " +
+			"offer with switched roles. The same rules as for a new offer apply.",
+		Tags:   []string{"Trades"},
+		Errors: []int{400, 401, 403, 404, 409, 422},
+	}), func(ctx context.Context, in *counterInput) (*createOutput, error) {
+		userID, err := middleware.AuthenticatedUserID(ctx)
+		if err != nil {
+			return nil, err
+		}
+		id, err := parseID(in.ID)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		give, err := parseItems(in.Body.Give)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		get, err := parseItems(in.Body.Get)
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+		defer cancel()
+		offer, err := svc.Counter(ctx, userID, id, trading.CreateParams{
+			Give:    give,
+			Get:     get,
+			Message: in.Body.Message,
+		})
+		if err != nil {
+			return nil, publicError(err, logger)
+		}
+		return &createOutput{Body: toOffer(offer, userID)}, nil
+	})
+}
+
 func direction(senderID, viewerID uuid.UUID) string {
 	if senderID == viewerID {
 		return "outgoing"
@@ -329,12 +431,19 @@ func publicError(err error, logger *zap.Logger) error {
 		errors.Is(err, trading.ErrDuplicateItem),
 		errors.Is(err, trading.ErrMessageTooLong):
 		return huma.Error400BadRequest(err.Error())
-	case errors.Is(err, trading.ErrNotFriends):
+	case errors.Is(err, trading.ErrNotFriends),
+		errors.Is(err, trading.ErrNotReceiver),
+		errors.Is(err, trading.ErrNotSender):
 		return huma.Error403Forbidden(err.Error())
 	case errors.Is(err, trading.ErrUserNotFound), errors.Is(err, trading.ErrOfferNotFound):
 		return huma.Error404NotFound(err.Error())
 	case errors.Is(err, trading.ErrSenderMissingCards),
-		errors.Is(err, trading.ErrReceiverMissingCards):
+		errors.Is(err, trading.ErrReceiverMissingCards),
+		errors.Is(err, trading.ErrNotPending),
+		errors.Is(err, trading.ErrOfferedGone),
+		errors.Is(err, trading.ErrRequestedGone),
+		errors.Is(err, trading.ErrCardsMissing),
+		errors.Is(err, trading.ErrQuantityLimit):
 		return huma.Error409Conflict(err.Error())
 	default:
 		return response.Error(err, logger)
