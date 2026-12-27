@@ -33,6 +33,50 @@ func (q *Queries) CountOpenTradeOffers(ctx context.Context, userID uuid.UUID) (C
 	return i, err
 }
 
+const decreaseInventoryQuantity = `-- name: DecreaseInventoryQuantity :execrows
+UPDATE inventory_entries
+SET quantity = quantity - $1::integer,
+    updated_at = NOW()
+WHERE user_id = $2::uuid
+  AND variant_id = $3::uuid
+  AND quantity > $1::integer
+`
+
+type DecreaseInventoryQuantityParams struct {
+	Quantity  int32
+	UserID    uuid.UUID
+	VariantID uuid.UUID
+}
+
+func (q *Queries) DecreaseInventoryQuantity(ctx context.Context, arg DecreaseInventoryQuantityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, decreaseInventoryQuantity, arg.Quantity, arg.UserID, arg.VariantID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteInventoryQuantity = `-- name: DeleteInventoryQuantity :execrows
+DELETE FROM inventory_entries
+WHERE user_id = $1::uuid
+  AND variant_id = $2::uuid
+  AND quantity = $3::integer
+`
+
+type DeleteInventoryQuantityParams struct {
+	UserID    uuid.UUID
+	VariantID uuid.UUID
+	Quantity  int32
+}
+
+func (q *Queries) DeleteInventoryQuantity(ctx context.Context, arg DeleteInventoryQuantityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteInventoryQuantity, arg.UserID, arg.VariantID, arg.Quantity)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getOwnedQuantities = `-- name: GetOwnedQuantities :many
 SELECT variant_id, quantity
 FROM inventory_entries
@@ -143,6 +187,29 @@ func (q *Queries) GetTradeParticipant(ctx context.Context, id uuid.UUID) (GetTra
 	return i, err
 }
 
+const increaseInventoryQuantity = `-- name: IncreaseInventoryQuantity :execrows
+INSERT INTO inventory_entries (user_id, variant_id, quantity)
+VALUES ($1::uuid, $2::uuid, $3::integer)
+ON CONFLICT (user_id, variant_id) DO UPDATE
+SET quantity = inventory_entries.quantity + EXCLUDED.quantity,
+    updated_at = NOW()
+WHERE inventory_entries.quantity + EXCLUDED.quantity <= 9999
+`
+
+type IncreaseInventoryQuantityParams struct {
+	UserID    uuid.UUID
+	VariantID uuid.UUID
+	Quantity  int32
+}
+
+func (q *Queries) IncreaseInventoryQuantity(ctx context.Context, arg IncreaseInventoryQuantityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, increaseInventoryQuantity, arg.UserID, arg.VariantID, arg.Quantity)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertTradeOffer = `-- name: InsertTradeOffer :one
 INSERT INTO trade_offers (sender_id, receiver_id, message, countered_from_id)
 VALUES (
@@ -239,6 +306,39 @@ func (q *Queries) ListTradeOfferHistory(ctx context.Context, id uuid.UUID) ([]Li
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTradeOfferItemKeys = `-- name: ListTradeOfferItemKeys :many
+SELECT side, variant_id, quantity
+FROM trade_offer_items
+WHERE offer_id = $1::uuid
+ORDER BY side, variant_id
+`
+
+type ListTradeOfferItemKeysRow struct {
+	Side      string
+	VariantID uuid.UUID
+	Quantity  int32
+}
+
+func (q *Queries) ListTradeOfferItemKeys(ctx context.Context, offerID uuid.UUID) ([]ListTradeOfferItemKeysRow, error) {
+	rows, err := q.db.Query(ctx, listTradeOfferItemKeys, offerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTradeOfferItemKeysRow{}
+	for rows.Next() {
+		var i ListTradeOfferItemKeysRow
+		if err := rows.Scan(&i.Side, &i.VariantID, &i.Quantity); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -415,6 +515,71 @@ func (q *Queries) ListTradeOffers(ctx context.Context, arg ListTradeOffersParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockInventoryEntries = `-- name: LockInventoryEntries :exec
+SELECT e.id
+FROM inventory_entries e
+JOIN (
+    SELECT
+        unnest($1::uuid[]) AS user_id,
+        unnest($2::uuid[]) AS variant_id
+) k ON e.user_id = k.user_id AND e.variant_id = k.variant_id
+ORDER BY e.user_id, e.variant_id
+FOR UPDATE OF e
+`
+
+type LockInventoryEntriesParams struct {
+	UserIds    []uuid.UUID
+	VariantIds []uuid.UUID
+}
+
+func (q *Queries) LockInventoryEntries(ctx context.Context, arg LockInventoryEntriesParams) error {
+	_, err := q.db.Exec(ctx, lockInventoryEntries, arg.UserIds, arg.VariantIds)
+	return err
+}
+
+const lockTradeOffer = `-- name: LockTradeOffer :one
+SELECT id, sender_id, receiver_id, status
+FROM trade_offers
+WHERE id = $1::uuid
+FOR UPDATE
+`
+
+type LockTradeOfferRow struct {
+	ID         uuid.UUID
+	SenderID   uuid.UUID
+	ReceiverID uuid.UUID
+	Status     string
+}
+
+func (q *Queries) LockTradeOffer(ctx context.Context, id uuid.UUID) (LockTradeOfferRow, error) {
+	row := q.db.QueryRow(ctx, lockTradeOffer, id)
+	var i LockTradeOfferRow
+	err := row.Scan(
+		&i.ID,
+		&i.SenderID,
+		&i.ReceiverID,
+		&i.Status,
+	)
+	return i, err
+}
+
+const setTradeOfferStatus = `-- name: SetTradeOfferStatus :exec
+UPDATE trade_offers
+SET status = $1::text,
+    updated_at = NOW()
+WHERE id = $2::uuid
+`
+
+type SetTradeOfferStatusParams struct {
+	Status string
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetTradeOfferStatus(ctx context.Context, arg SetTradeOfferStatusParams) error {
+	_, err := q.db.Exec(ctx, setTradeOfferStatus, arg.Status, arg.ID)
+	return err
 }
 
 const tradePartnersAreFriends = `-- name: TradePartnersAreFriends :one

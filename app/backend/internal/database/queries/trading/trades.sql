@@ -130,3 +130,54 @@ WITH RECURSIVE chain AS (
 SELECT id, sender_id, status, created_at, updated_at
 FROM chain
 ORDER BY depth DESC;
+
+-- name: LockTradeOffer :one
+SELECT id, sender_id, receiver_id, status
+FROM trade_offers
+WHERE id = sqlc.arg(id)::uuid
+FOR UPDATE;
+
+-- name: SetTradeOfferStatus :exec
+UPDATE trade_offers
+SET status = sqlc.arg(status)::text,
+    updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid;
+
+-- name: ListTradeOfferItemKeys :many
+SELECT side, variant_id, quantity
+FROM trade_offer_items
+WHERE offer_id = sqlc.arg(offer_id)::uuid
+ORDER BY side, variant_id;
+
+-- name: LockInventoryEntries :exec
+SELECT e.id
+FROM inventory_entries e
+JOIN (
+    SELECT
+        unnest(sqlc.arg(user_ids)::uuid[]) AS user_id,
+        unnest(sqlc.arg(variant_ids)::uuid[]) AS variant_id
+) k ON e.user_id = k.user_id AND e.variant_id = k.variant_id
+ORDER BY e.user_id, e.variant_id
+FOR UPDATE OF e;
+
+-- name: DecreaseInventoryQuantity :execrows
+UPDATE inventory_entries
+SET quantity = quantity - sqlc.arg(quantity)::integer,
+    updated_at = NOW()
+WHERE user_id = sqlc.arg(user_id)::uuid
+  AND variant_id = sqlc.arg(variant_id)::uuid
+  AND quantity > sqlc.arg(quantity)::integer;
+
+-- name: DeleteInventoryQuantity :execrows
+DELETE FROM inventory_entries
+WHERE user_id = sqlc.arg(user_id)::uuid
+  AND variant_id = sqlc.arg(variant_id)::uuid
+  AND quantity = sqlc.arg(quantity)::integer;
+
+-- name: IncreaseInventoryQuantity :execrows
+INSERT INTO inventory_entries (user_id, variant_id, quantity)
+VALUES (sqlc.arg(user_id)::uuid, sqlc.arg(variant_id)::uuid, sqlc.arg(quantity)::integer)
+ON CONFLICT (user_id, variant_id) DO UPDATE
+SET quantity = inventory_entries.quantity + EXCLUDED.quantity,
+    updated_at = NOW()
+WHERE inventory_entries.quantity + EXCLUDED.quantity <= 9999;
