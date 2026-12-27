@@ -112,10 +112,25 @@ func (r *repository) Offer(ctx context.Context, id uuid.UUID) (service.Offer, er
 		Status:          row.Status,
 		Message:         row.Message,
 		CounteredFromID: row.CounteredFromID,
+		CounterOfferID:  row.CounterOfferID,
+		History:         []service.HistoryEntry{},
 		Give:            []service.Item{},
 		Get:             []service.Item{},
 		CreatedAt:       row.CreatedAt,
 		UpdatedAt:       row.UpdatedAt,
+	}
+	history, err := r.q.ListTradeOfferHistory(ctx, id)
+	if err != nil {
+		return service.Offer{}, err
+	}
+	for _, entry := range history {
+		offer.History = append(offer.History, service.HistoryEntry{
+			ID:        entry.ID,
+			SenderID:  entry.SenderID,
+			Status:    entry.Status,
+			CreatedAt: entry.CreatedAt,
+			UpdatedAt: entry.UpdatedAt,
+		})
 	}
 	items, err := r.q.ListTradeOfferItems(ctx, id)
 	if err != nil {
@@ -136,6 +151,67 @@ func (r *repository) Offer(ctx context.Context, id uuid.UUID) (service.Offer, er
 		}
 	}
 	return offer, nil
+}
+
+func (r *repository) ListOffers(
+	ctx context.Context,
+	userID uuid.UUID,
+	p service.ListParams,
+) ([]service.OfferSummary, error) {
+	rows, err := r.q.ListTradeOffers(ctx, db.ListTradeOffersParams{
+		UserID:     userID,
+		Box:        p.Box,
+		PageLimit:  p.Limit,
+		PageOffset: p.Offset,
+	})
+	if err != nil {
+		return nil, err
+	}
+	offers := make([]service.OfferSummary, 0, len(rows))
+	index := make(map[uuid.UUID]int, len(rows))
+	ids := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		index[row.ID] = len(offers)
+		ids = append(ids, row.ID)
+		offers = append(offers, service.OfferSummary{
+			ID:        row.ID,
+			SenderID:  row.SenderID,
+			Other:     service.Participant{ID: row.OtherID, Username: deref(row.OtherUsername)},
+			Status:    row.Status,
+			Give:      []service.Thumbnail{},
+			Get:       []service.Thumbnail{},
+			CreatedAt: row.CreatedAt,
+			UpdatedAt: row.UpdatedAt,
+		})
+	}
+	if len(ids) == 0 {
+		return offers, nil
+	}
+	thumbnails, err := r.q.ListTradeOfferThumbnails(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range thumbnails {
+		thumbnail := service.Thumbnail{Quantity: row.Quantity}
+		if err := json.Unmarshal(row.Card, &thumbnail.Card); err != nil {
+			return nil, fmt.Errorf("decode trade card: %w", err)
+		}
+		offer := &offers[index[row.OfferID]]
+		if row.Side == service.SideGive {
+			offer.Give = append(offer.Give, thumbnail)
+		} else {
+			offer.Get = append(offer.Get, thumbnail)
+		}
+	}
+	return offers, nil
+}
+
+func (r *repository) CountOpen(ctx context.Context, userID uuid.UUID) (service.Counts, error) {
+	row, err := r.q.CountOpenTradeOffers(ctx, userID)
+	if err != nil {
+		return service.Counts{}, err
+	}
+	return service.Counts{Incoming: row.Incoming, Sent: row.Sent}, nil
 }
 
 func deref(s *string) string {
