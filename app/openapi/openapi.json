@@ -528,6 +528,50 @@
         ],
         "type": "object"
       },
+      "CreateInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/CreateInputBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "get": {
+            "description": "Cards the sender wants from the receiver",
+            "items": {
+              "$ref": "#/components/schemas/TradeItemInput"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "type": "array"
+          },
+          "give": {
+            "description": "Cards the sender gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeItemInput"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "type": "array"
+          },
+          "message": {
+            "description": "Optional note for the receiver",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "receiverId": {
+            "description": "UUID of the friend who receives the offer",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receiverId"
+        ],
+        "type": "object"
+      },
       "EmailChangeCodeInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1252,6 +1296,158 @@
         "required": [
           "access_token",
           "refresh_token"
+        ],
+        "type": "object"
+      },
+      "TradeItem": {
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/PricelessCard"
+          },
+          "quantity": {
+            "format": "int32",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/PricelessVariant"
+          }
+        },
+        "required": [
+          "variant",
+          "quantity",
+          "card"
+        ],
+        "type": "object"
+      },
+      "TradeItemInput": {
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "format": "int32",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "variantId": {
+            "description": "Catalog printing UUID",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variantId",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "TradeOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/TradeOffer.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "counteredFromId": {
+            "description": "Offer this one answers; null if it is not a counter offer",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "direction": {
+            "description": "Seen from the authenticated user",
+            "enum": [
+              "incoming",
+              "outgoing"
+            ],
+            "type": "string"
+          },
+          "get": {
+            "description": "Cards the receiver gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeItem"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "give": {
+            "description": "Cards the sender gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeItem"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "id": {
+            "description": "Trade offer UUID",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "description": "null if no message was added",
+            "nullable": true,
+            "type": "string"
+          },
+          "receiver": {
+            "$ref": "#/components/schemas/TradeUser"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/TradeUser"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "declined",
+              "cancelled",
+              "countered"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "direction",
+          "sender",
+          "receiver",
+          "message",
+          "counteredFromId",
+          "give",
+          "get",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TradeUser": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "User UUID",
+            "format": "uuid",
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username"
         ],
         "type": "object"
       },
@@ -3423,6 +3619,113 @@
         "summary": "Remove a friend",
         "tags": [
           "Friends"
+        ]
+      }
+    },
+    "/v1/trades": {
+      "post": {
+        "description": "Only possible between confirmed friends. Needs at least one card. The sender must own the cards they give and the receiver the cards they should give. Cards are not reserved and are checked again on accept.",
+        "operationId": "create-trade-offer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeOffer"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Send a trade offer to a friend",
+        "tags": [
+          "Trades"
         ]
       }
     },

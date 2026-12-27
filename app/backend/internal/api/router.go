@@ -13,6 +13,8 @@ import (
 	socialhttp "cardwise/backend/internal/social/http"
 	socialservice "cardwise/backend/internal/social/service"
 	"cardwise/backend/internal/token"
+	tradinghttp "cardwise/backend/internal/trading/http"
+	tradingservice "cardwise/backend/internal/trading/service"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
@@ -27,6 +29,7 @@ func Router(
 	catalogService *catalogservice.Service,
 	inventoryService *inventoryservice.Service,
 	socialService *socialservice.Service,
+	tradingService *tradingservice.Service,
 	docsEnabled bool,
 ) http.Handler {
 	r := chi.NewRouter()
@@ -62,6 +65,7 @@ func Router(
 	cataloghttp.Register(h, r, catalogService, logger)
 	inventoryhttp.Register(h, inventoryService, logger)
 	socialhttp.Register(h, socialService, logger)
+	tradinghttp.Register(h, tradingService, logger)
 
 	return r
 }
