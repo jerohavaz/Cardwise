@@ -50,6 +50,13 @@ var (
 	)
 	ErrOfferNotFound = errors.New("trade offer not found")
 	ErrInvalidBox    = errors.New("box must be incoming, sent or done")
+	ErrNotReceiver   = errors.New("only the receiver can answer this trade offer")
+	ErrNotSender     = errors.New("only the sender can cancel this trade offer")
+	ErrNotPending    = errors.New("trade offer is no longer pending")
+	ErrOfferedGone   = errors.New("the sender no longer owns enough copies of the offered cards")
+	ErrRequestedGone = errors.New("you no longer own enough copies of the requested cards")
+	ErrCardsMissing  = errors.New("not enough copies to move")
+	ErrQuantityLimit = errors.New("a collection entry would exceed 9999 copies")
 )
 
 type ItemInput struct {
@@ -65,11 +72,30 @@ type CreateParams struct {
 }
 
 type NewOffer struct {
+	SenderID        uuid.UUID
+	ReceiverID      uuid.UUID
+	Message         *string
+	CounteredFromID *uuid.UUID
+	Give            []ItemInput
+	Get             []ItemInput
+}
+
+type OfferHead struct {
+	ID         uuid.UUID
 	SenderID   uuid.UUID
 	ReceiverID uuid.UUID
-	Message    *string
-	Give       []ItemInput
-	Get        []ItemInput
+	Status     string
+}
+
+type OfferItem struct {
+	Side      string
+	VariantID uuid.UUID
+	Quantity  int32
+}
+
+type InventoryKey struct {
+	UserID    uuid.UUID
+	VariantID uuid.UUID
 }
 
 type Participant struct {
@@ -144,6 +170,12 @@ type Repository interface {
 	Offer(ctx context.Context, id uuid.UUID) (Offer, error)
 	ListOffers(ctx context.Context, userID uuid.UUID, p ListParams) ([]OfferSummary, error)
 	CountOpen(ctx context.Context, userID uuid.UUID) (Counts, error)
+	LockOffer(ctx context.Context, id uuid.UUID) (OfferHead, error)
+	SetStatus(ctx context.Context, id uuid.UUID, status string) error
+	OfferItems(ctx context.Context, id uuid.UUID) ([]OfferItem, error)
+	LockInventory(ctx context.Context, keys []InventoryKey) error
+	TakeCards(ctx context.Context, userID, variantID uuid.UUID, quantity int32) error
+	AddCards(ctx context.Context, userID, variantID uuid.UUID, quantity int32) error
 }
 
 type Store interface {
@@ -171,23 +203,7 @@ func (s *Service) Create(ctx context.Context, senderID uuid.UUID, p CreateParams
 	}
 	var id uuid.UUID
 	err = s.store.WithinTx(ctx, func(r Repository) error {
-		if _, err := r.Participant(ctx, p.ReceiverID); err != nil {
-			return err
-		}
-		friends, err := r.AreFriends(ctx, senderID, p.ReceiverID)
-		if err != nil {
-			return err
-		}
-		if !friends {
-			return ErrNotFriends
-		}
-		if err := requireOwned(ctx, r, senderID, p.Give, ErrSenderMissingCards); err != nil {
-			return err
-		}
-		if err := requireOwned(ctx, r, p.ReceiverID, p.Get, ErrReceiverMissingCards); err != nil {
-			return err
-		}
-		id, err = r.CreateOffer(ctx, NewOffer{
+		id, err = createOffer(ctx, r, NewOffer{
 			SenderID:   senderID,
 			ReceiverID: p.ReceiverID,
 			Message:    message,
@@ -200,6 +216,195 @@ func (s *Service) Create(ctx context.Context, senderID uuid.UUID, p CreateParams
 		return Offer{}, err
 	}
 	return s.store.Repository().Offer(ctx, id)
+}
+
+func (s *Service) Accept(ctx context.Context, userID, id uuid.UUID) (Offer, error) {
+	err := s.store.WithinTx(ctx, func(r Repository) error {
+		head, err := lockPending(ctx, r, userID, id)
+		if err != nil {
+			return err
+		}
+		if head.ReceiverID != userID {
+			return ErrNotReceiver
+		}
+		friends, err := r.AreFriends(ctx, head.SenderID, head.ReceiverID)
+		if err != nil {
+			return err
+		}
+		if !friends {
+			return ErrNotFriends
+		}
+		items, err := r.OfferItems(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := moveCards(ctx, r, head, items); err != nil {
+			return err
+		}
+		return r.SetStatus(ctx, id, StatusAccepted)
+	})
+	if err != nil {
+		return Offer{}, err
+	}
+	return s.store.Repository().Offer(ctx, id)
+}
+
+func (s *Service) Decline(ctx context.Context, userID, id uuid.UUID) (Offer, error) {
+	return s.close(ctx, userID, id, StatusDeclined)
+}
+
+func (s *Service) Cancel(ctx context.Context, userID, id uuid.UUID) (Offer, error) {
+	return s.close(ctx, userID, id, StatusCancelled)
+}
+
+func (s *Service) Counter(
+	ctx context.Context,
+	userID, id uuid.UUID,
+	p CreateParams,
+) (Offer, error) {
+	if err := validateItems(p.Give, p.Get); err != nil {
+		return Offer{}, err
+	}
+	message, err := normalizeMessage(p.Message)
+	if err != nil {
+		return Offer{}, err
+	}
+	var counterID uuid.UUID
+	err = s.store.WithinTx(ctx, func(r Repository) error {
+		head, err := lockPending(ctx, r, userID, id)
+		if err != nil {
+			return err
+		}
+		if head.ReceiverID != userID {
+			return ErrNotReceiver
+		}
+		if err := r.SetStatus(ctx, id, StatusCountered); err != nil {
+			return err
+		}
+		counterID, err = createOffer(ctx, r, NewOffer{
+			SenderID:        head.ReceiverID,
+			ReceiverID:      head.SenderID,
+			Message:         message,
+			CounteredFromID: &head.ID,
+			Give:            p.Give,
+			Get:             p.Get,
+		})
+		return err
+	})
+	if err != nil {
+		return Offer{}, err
+	}
+	return s.store.Repository().Offer(ctx, counterID)
+}
+
+func (s *Service) close(ctx context.Context, userID, id uuid.UUID, status string) (Offer, error) {
+	err := s.store.WithinTx(ctx, func(r Repository) error {
+		head, err := lockPending(ctx, r, userID, id)
+		if err != nil {
+			return err
+		}
+		if status == StatusCancelled && head.SenderID != userID {
+			return ErrNotSender
+		}
+		if status == StatusDeclined && head.ReceiverID != userID {
+			return ErrNotReceiver
+		}
+		return r.SetStatus(ctx, id, status)
+	})
+	if err != nil {
+		return Offer{}, err
+	}
+	return s.store.Repository().Offer(ctx, id)
+}
+
+func createOffer(ctx context.Context, r Repository, offer NewOffer) (uuid.UUID, error) {
+	if _, err := r.Participant(ctx, offer.ReceiverID); err != nil {
+		return uuid.Nil, err
+	}
+	friends, err := r.AreFriends(ctx, offer.SenderID, offer.ReceiverID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if !friends {
+		return uuid.Nil, ErrNotFriends
+	}
+	if err := requireOwned(ctx, r, offer.SenderID, offer.Give, ErrSenderMissingCards); err != nil {
+		return uuid.Nil, err
+	}
+	if err := requireOwned(
+		ctx,
+		r,
+		offer.ReceiverID,
+		offer.Get,
+		ErrReceiverMissingCards,
+	); err != nil {
+		return uuid.Nil, err
+	}
+	return r.CreateOffer(ctx, offer)
+}
+
+func lockPending(ctx context.Context, r Repository, userID, id uuid.UUID) (OfferHead, error) {
+	if userID == uuid.Nil || id == uuid.Nil {
+		return OfferHead{}, ErrInvalidID
+	}
+	head, err := r.LockOffer(ctx, id)
+	if err != nil {
+		return OfferHead{}, err
+	}
+	if head.SenderID != userID && head.ReceiverID != userID {
+		return OfferHead{}, ErrOfferNotFound
+	}
+	if head.Status != StatusPending {
+		return OfferHead{}, ErrNotPending
+	}
+	return head, nil
+}
+
+func moveCards(ctx context.Context, r Repository, head OfferHead, items []OfferItem) error {
+	type move struct {
+		from, to uuid.UUID
+		item     ItemInput
+	}
+	moves := make([]move, 0, len(items))
+	keys := make([]InventoryKey, 0, 2*len(items))
+	var offered, requested []ItemInput
+	for _, item := range items {
+		m := move{from: head.SenderID, to: head.ReceiverID}
+		if item.Side == SideGet {
+			m = move{from: head.ReceiverID, to: head.SenderID}
+		}
+		m.item = ItemInput{VariantID: item.VariantID, Quantity: item.Quantity}
+		if item.Side == SideGet {
+			requested = append(requested, m.item)
+		} else {
+			offered = append(offered, m.item)
+		}
+		moves = append(moves, m)
+		keys = append(keys,
+			InventoryKey{UserID: m.from, VariantID: item.VariantID},
+			InventoryKey{UserID: m.to, VariantID: item.VariantID},
+		)
+	}
+	if err := r.LockInventory(ctx, keys); err != nil {
+		return err
+	}
+	if err := requireOwned(ctx, r, head.SenderID, offered, ErrOfferedGone); err != nil {
+		return err
+	}
+	if err := requireOwned(ctx, r, head.ReceiverID, requested, ErrRequestedGone); err != nil {
+		return err
+	}
+	for _, m := range moves {
+		if err := r.TakeCards(ctx, m.from, m.item.VariantID, m.item.Quantity); err != nil {
+			return err
+		}
+	}
+	for _, m := range moves {
+		if err := r.AddCards(ctx, m.to, m.item.VariantID, m.item.Quantity); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) Get(ctx context.Context, viewerID, id uuid.UUID) (Offer, error) {

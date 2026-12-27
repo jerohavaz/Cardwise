@@ -65,9 +65,10 @@ func (r *repository) OwnedQuantities(
 
 func (r *repository) CreateOffer(ctx context.Context, offer service.NewOffer) (uuid.UUID, error) {
 	id, err := r.q.InsertTradeOffer(ctx, db.InsertTradeOfferParams{
-		SenderID:   offer.SenderID,
-		ReceiverID: offer.ReceiverID,
-		Message:    offer.Message,
+		SenderID:        offer.SenderID,
+		ReceiverID:      offer.ReceiverID,
+		Message:         offer.Message,
+		CounteredFromID: offer.CounteredFromID,
 	})
 	if err != nil {
 		return uuid.Nil, err
@@ -212,6 +213,95 @@ func (r *repository) CountOpen(ctx context.Context, userID uuid.UUID) (service.C
 		return service.Counts{}, err
 	}
 	return service.Counts{Incoming: row.Incoming, Sent: row.Sent}, nil
+}
+
+func (r *repository) LockOffer(ctx context.Context, id uuid.UUID) (service.OfferHead, error) {
+	row, err := r.q.LockTradeOffer(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return service.OfferHead{}, service.ErrOfferNotFound
+	}
+	if err != nil {
+		return service.OfferHead{}, err
+	}
+	return service.OfferHead{
+		ID:         row.ID,
+		SenderID:   row.SenderID,
+		ReceiverID: row.ReceiverID,
+		Status:     row.Status,
+	}, nil
+}
+
+func (r *repository) SetStatus(ctx context.Context, id uuid.UUID, status string) error {
+	return r.q.SetTradeOfferStatus(ctx, db.SetTradeOfferStatusParams{ID: id, Status: status})
+}
+
+func (r *repository) OfferItems(ctx context.Context, id uuid.UUID) ([]service.OfferItem, error) {
+	rows, err := r.q.ListTradeOfferItemKeys(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]service.OfferItem, 0, len(rows))
+	for _, row := range rows {
+		items = append(items, service.OfferItem{
+			Side:      row.Side,
+			VariantID: row.VariantID,
+			Quantity:  row.Quantity,
+		})
+	}
+	return items, nil
+}
+
+func (r *repository) LockInventory(ctx context.Context, keys []service.InventoryKey) error {
+	userIDs := make([]uuid.UUID, 0, len(keys))
+	variantIDs := make([]uuid.UUID, 0, len(keys))
+	for _, key := range keys {
+		userIDs = append(userIDs, key.UserID)
+		variantIDs = append(variantIDs, key.VariantID)
+	}
+	return r.q.LockInventoryEntries(ctx, db.LockInventoryEntriesParams{
+		UserIds:    userIDs,
+		VariantIds: variantIDs,
+	})
+}
+
+func (r *repository) TakeCards(
+	ctx context.Context,
+	userID, variantID uuid.UUID,
+	quantity int32,
+) error {
+	decreased, err := r.q.DecreaseInventoryQuantity(ctx, db.DecreaseInventoryQuantityParams{
+		UserID: userID, VariantID: variantID, Quantity: quantity,
+	})
+	if err != nil || decreased > 0 {
+		return err
+	}
+	deleted, err := r.q.DeleteInventoryQuantity(ctx, db.DeleteInventoryQuantityParams{
+		UserID: userID, VariantID: variantID, Quantity: quantity,
+	})
+	if err != nil {
+		return err
+	}
+	if deleted == 0 {
+		return service.ErrCardsMissing
+	}
+	return nil
+}
+
+func (r *repository) AddCards(
+	ctx context.Context,
+	userID, variantID uuid.UUID,
+	quantity int32,
+) error {
+	added, err := r.q.IncreaseInventoryQuantity(ctx, db.IncreaseInventoryQuantityParams{
+		UserID: userID, VariantID: variantID, Quantity: quantity,
+	})
+	if err != nil {
+		return err
+	}
+	if added == 0 {
+		return service.ErrQuantityLimit
+	}
+	return nil
 }
 
 func deref(s *string) string {
