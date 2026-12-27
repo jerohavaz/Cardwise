@@ -183,6 +183,35 @@ fun CollectionItemRow(
     }
 }
 
+/** Read-only row of someone else's collection: small card, name, set and number, and how many they have. */
+@Composable
+fun CardQuantityRow(
+    name: String,
+    meta: String,
+    quantity: Int,
+    modifier: Modifier = Modifier,
+    artwork: @Composable () -> Unit = { CardArtwork(Modifier.width(56.dp), cornerRadius = 4.dp) },
+) {
+    val colors = CardwiseTheme.colors
+    val shape = CardwiseTheme.shapes.xl
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.surface, shape)
+            .border(1.dp, colors.line, shape)
+            .padding(11.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        artwork()
+        Column(Modifier.weight(1f)) {
+            Text(name, style = CardwiseTheme.typography.labelStrong, color = colors.text)
+            Text(meta, style = CardwiseTheme.typography.caption, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
+        }
+        CardwiseBadge("$quantity×")
+    }
+}
+
 @Preview
 @Composable
 private fun CardsPreview() = PreviewContainer {
@@ -194,4 +223,5 @@ private fun CardsPreview() = PreviewContainer {
         )
     }
     CollectionItemRow("Auralith", "LV-001 · Legendär", "14,80 €", quantity = 2, onQuantityChange = {}, onRemove = {}, onClick = {})
+    CardQuantityRow("Virella", "LV-002 · Natur", quantity = 3)
 }
