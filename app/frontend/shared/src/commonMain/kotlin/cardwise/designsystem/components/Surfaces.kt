@@ -27,6 +27,10 @@ import androidx.compose.ui.unit.dp
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.icons.IconImage
 import cardwise.designsystem.theme.CardwiseTheme
+import cardwise.shared.generated.resources.Res
+import cardwise.shared.generated.resources.collection_error_message
+import cardwise.shared.generated.resources.collection_retry
+import org.jetbrains.compose.resources.stringResource
 
 /** White surface with border. Base for panels like the PricePanel. */
 @Composable
@@ -152,9 +156,15 @@ object AvatarGradients {
     val Lilac = listOf(Color(0xFFC9B2FF), Color(0xFF7A5CE0))
 }
 
+/** A user's avatar: their initials, until users can upload a profile picture. */
+@Composable
+fun UserAvatar(username: String) {
+    Avatar(initials = username.take(2).uppercase())
+}
+
 /**
  * Row for a person, e.g. a friend, a friend request or a search result:
- * avatar, name, subtitle and an optional action on the right.
+ * avatar, name, subtitle and an optional action on the right. [details] follow below in the same panel.
  */
 @Composable
 fun PersonRow(
@@ -164,6 +174,7 @@ fun PersonRow(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
+    details: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = CardwiseTheme.colors
     Panel(modifier, contentPadding = 12.dp, onClick = onClick) {
@@ -177,6 +188,7 @@ fun PersonRow(
             }
             trailing?.invoke()
         }
+        details?.invoke(this)
     }
 }
 
@@ -202,6 +214,23 @@ fun EmptyState(
         Text(message, style = CardwiseTheme.typography.label, color = colors.muted, textAlign = TextAlign.Center)
         if (action != null) Box(Modifier.padding(top = 8.dp)) { action() }
     }
+}
+
+/** Shown in place of a list that could not be loaded, with a button to try again. */
+@Composable
+fun ErrorState(icon: CardwiseIcon, title: String, onRetry: () -> Unit) {
+    EmptyState(
+        icon = icon,
+        title = title,
+        message = stringResource(Res.string.collection_error_message),
+        action = {
+            CardwiseButton(
+                text = stringResource(Res.string.collection_retry),
+                onClick = onRetry,
+                variant = ButtonVariant.Soft,
+            )
+        },
+    )
 }
 
 /** Action bar fixed above the navigation bar with a soft gradient on top. */
