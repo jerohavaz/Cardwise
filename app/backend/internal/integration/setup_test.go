@@ -20,6 +20,8 @@ import (
 	inventoryservice "cardwise/backend/internal/inventory/service"
 	socialservice "cardwise/backend/internal/social/service"
 	"cardwise/backend/internal/token"
+	tradingservice "cardwise/backend/internal/trading/service"
+	tradingstore "cardwise/backend/internal/trading/store"
 	"cardwise/backend/migrations"
 
 	"github.com/google/uuid"
@@ -167,6 +169,7 @@ func setup(t *testing.T) *fixture {
 			catalogservice.New(catalogstore.NewStore(pool), nil, nil, logger),
 			inventory,
 			socialservice.New(pool, inventory),
+			tradingservice.New(tradingstore.New(pool)),
 			true,
 		),
 	}

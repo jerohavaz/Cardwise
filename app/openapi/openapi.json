@@ -528,6 +528,115 @@
         ],
         "type": "object"
       },
+      "CounterInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/CounterInputBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "get": {
+            "description": "Cards the counter offer's sender wants",
+            "items": {
+              "$ref": "#/components/schemas/TradeItemInput"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "type": "array"
+          },
+          "give": {
+            "description": "Cards the counter offer's sender gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeItemInput"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "type": "array"
+          },
+          "message": {
+            "description": "Optional note",
+            "maxLength": 500,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Counts": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/Counts.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "incoming": {
+            "description": "Open offers waiting for the authenticated user",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sent": {
+            "description": "Open offers sent by the authenticated user",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "incoming",
+          "sent"
+        ],
+        "type": "object"
+      },
+      "CreateInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/CreateInputBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "get": {
+            "description": "Cards the sender wants from the receiver",
+            "items": {
+              "$ref": "#/components/schemas/TradeItemInput"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "type": "array"
+          },
+          "give": {
+            "description": "Cards the sender gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeItemInput"
+            },
+            "maxItems": 50,
+            "nullable": true,
+            "type": "array"
+          },
+          "message": {
+            "description": "Optional note for the receiver",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "receiverId": {
+            "description": "UUID of the friend who receives the offer",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "receiverId"
+        ],
+        "type": "object"
+      },
       "EmailChangeCodeInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -1252,6 +1361,314 @@
         "required": [
           "access_token",
           "refresh_token"
+        ],
+        "type": "object"
+      },
+      "TradeHistoryEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "direction": {
+            "description": "Seen from the authenticated user",
+            "enum": [
+              "incoming",
+              "outgoing"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "Earlier trade offer UUID",
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "declined",
+              "cancelled",
+              "countered"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "direction",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TradeItem": {
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/PricelessCard"
+          },
+          "quantity": {
+            "format": "int32",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "variant": {
+            "$ref": "#/components/schemas/PricelessVariant"
+          }
+        },
+        "required": [
+          "variant",
+          "quantity",
+          "card"
+        ],
+        "type": "object"
+      },
+      "TradeItemInput": {
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "format": "int32",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "variantId": {
+            "description": "Catalog printing UUID",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "variantId",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "TradeOffer": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/TradeOffer.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "counterOfferId": {
+            "description": "Offer that answered this one; null if it was not countered",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "counteredFromId": {
+            "description": "Offer this one answers; null if it is not a counter offer",
+            "format": "uuid",
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "direction": {
+            "description": "Seen from the authenticated user",
+            "enum": [
+              "incoming",
+              "outgoing"
+            ],
+            "type": "string"
+          },
+          "get": {
+            "description": "Cards the receiver gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeItem"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "give": {
+            "description": "Cards the sender gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeItem"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "history": {
+            "description": "Earlier offers this one counters, oldest first",
+            "items": {
+              "$ref": "#/components/schemas/TradeHistoryEntry"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "id": {
+            "description": "Trade offer UUID",
+            "format": "uuid",
+            "type": "string"
+          },
+          "message": {
+            "description": "null if no message was added",
+            "nullable": true,
+            "type": "string"
+          },
+          "receiver": {
+            "$ref": "#/components/schemas/TradeUser"
+          },
+          "sender": {
+            "$ref": "#/components/schemas/TradeUser"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "declined",
+              "cancelled",
+              "countered"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "direction",
+          "sender",
+          "receiver",
+          "message",
+          "counteredFromId",
+          "counterOfferId",
+          "history",
+          "give",
+          "get",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TradeOfferSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "direction": {
+            "description": "Seen from the authenticated user",
+            "enum": [
+              "incoming",
+              "outgoing"
+            ],
+            "type": "string"
+          },
+          "get": {
+            "description": "Cards the receiver gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeThumbnail"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "give": {
+            "description": "Cards the sender gives",
+            "items": {
+              "$ref": "#/components/schemas/TradeThumbnail"
+            },
+            "nullable": true,
+            "type": "array"
+          },
+          "id": {
+            "description": "Trade offer UUID",
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "accepted",
+              "declined",
+              "cancelled",
+              "countered"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/TradeUser",
+            "description": "The other user"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "direction",
+          "user",
+          "give",
+          "get",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TradeThumbnail": {
+        "additionalProperties": false,
+        "properties": {
+          "cardId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "imageLow": {
+            "nullable": true,
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "format": "int32",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cardId",
+          "name",
+          "imageLow",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "TradeUser": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "User UUID",
+            "format": "uuid",
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username"
         ],
         "type": "object"
       },
@@ -3423,6 +3840,810 @@
         "summary": "Remove a friend",
         "tags": [
           "Friends"
+        ]
+      }
+    },
+    "/v1/trades": {
+      "get": {
+        "description": "incoming and sent are ordered by creation, newest first; done by last change.",
+        "operationId": "list-trade-offers",
+        "parameters": [
+          {
+            "description": "incoming and sent: open offers; done: accepted, declined, cancelled or countered",
+            "explode": false,
+            "in": "query",
+            "name": "box",
+            "required": true,
+            "schema": {
+              "description": "incoming and sent: open offers; done: accepted, declined, cancelled or countered",
+              "enum": [
+                "incoming",
+                "sent",
+                "done"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "explode": false,
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TradeOfferSummary"
+                  },
+                  "nullable": true,
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List the authenticated user's trade offers",
+        "tags": [
+          "Trades"
+        ]
+      },
+      "post": {
+        "description": "Only possible between confirmed friends. Needs at least one card. The sender must own the cards they give and the receiver the cards they should give. Cards are not reserved and are checked again on accept.",
+        "operationId": "create-trade-offer",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeOffer"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Send a trade offer to a friend",
+        "tags": [
+          "Trades"
+        ]
+      }
+    },
+    "/v1/trades/counts": {
+      "get": {
+        "operationId": "get-trade-offer-counts",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Counts"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Count the authenticated user's open trade offers",
+        "tags": [
+          "Trades"
+        ]
+      }
+    },
+    "/v1/trades/{id}": {
+      "get": {
+        "description": "Only the sender and the receiver can read an offer; others get 404.",
+        "operationId": "get-trade-offer",
+        "parameters": [
+          {
+            "description": "Trade offer UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Trade offer UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeOffer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Get a trade offer",
+        "tags": [
+          "Trades"
+        ]
+      }
+    },
+    "/v1/trades/{id}/accept": {
+      "post": {
+        "description": "Receiver only. Runs in one transaction: checks that both users are still friends and still own enough copies, then moves the cards. Nothing changes if a check fails.",
+        "operationId": "accept-trade-offer",
+        "parameters": [
+          {
+            "description": "Trade offer UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Trade offer UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeOffer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Accept a pending trade offer",
+        "tags": [
+          "Trades"
+        ]
+      }
+    },
+    "/v1/trades/{id}/cancel": {
+      "post": {
+        "description": "Sender only. The offer stays in the history.",
+        "operationId": "cancel-trade-offer",
+        "parameters": [
+          {
+            "description": "Trade offer UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Trade offer UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeOffer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Cancel a pending trade offer",
+        "tags": [
+          "Trades"
+        ]
+      }
+    },
+    "/v1/trades/{id}/counter": {
+      "post": {
+        "description": "Receiver only. Marks the old offer as countered and creates a new pending offer with switched roles. The same rules as for a new offer apply.",
+        "operationId": "counter-trade-offer",
+        "parameters": [
+          {
+            "description": "Trade offer UUID to counter",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Trade offer UUID to counter",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CounterInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeOffer"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Answer a pending trade offer with a counter offer",
+        "tags": [
+          "Trades"
+        ]
+      }
+    },
+    "/v1/trades/{id}/decline": {
+      "post": {
+        "description": "Receiver only. The offer stays in the history.",
+        "operationId": "decline-trade-offer",
+        "parameters": [
+          {
+            "description": "Trade offer UUID",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Trade offer UUID",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeOffer"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Decline a pending trade offer",
+        "tags": [
+          "Trades"
         ]
       }
     },

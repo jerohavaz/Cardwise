@@ -7,11 +7,13 @@ sql:
       - migrations/catalog
       - migrations/inventory
       - migrations/social
+      - migrations/trading
     queries:
       - internal/database/queries/identity
       - internal/database/queries/catalog
       - internal/database/queries/inventory
       - internal/database/queries/social
+      - internal/database/queries/trading
 
     gen:
       go:
