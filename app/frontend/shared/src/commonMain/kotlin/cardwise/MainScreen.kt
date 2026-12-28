@@ -79,11 +79,11 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     var friendsUserId by rememberSaveable { mutableStateOf<String?>(null) }
     // Counts the taps on the bar. Each tap builds the page anew, so a tap on the open tab scrolls its list to the top.
     var barTaps by remember { mutableIntStateOf(0) }
-    // The two long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
+    // The long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
     val hidesBarOnScroll = when (tab) {
         MainTab.Pokedex -> pokedexCardId == null
         MainTab.Collection -> collectionPage == CollectionPage.Overview
-        MainTab.Friends -> false
+        MainTab.Friends -> friendsUserId != null
         MainTab.Profile -> false
     }
     val density = LocalDensity.current
