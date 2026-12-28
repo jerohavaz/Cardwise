@@ -15,23 +15,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cardwise.api.generated.models.FriendRequest
 import cardwise.api.generated.models.SearchResult
-import cardwise.designsystem.components.Avatar
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseBadge
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.CircleIconButton
 import cardwise.designsystem.components.EmptyState
+import cardwise.designsystem.components.ErrorState
 import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.PersonRow
 import cardwise.designsystem.components.ScreenHeader
 import cardwise.designsystem.components.SearchField
 import cardwise.designsystem.components.SectionHeader
 import cardwise.designsystem.components.SegmentedControl
+import cardwise.designsystem.components.UserAvatar
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.format.formatDate
 import cardwise.shared.generated.resources.Res
-import cardwise.shared.generated.resources.collection_error_message
-import cardwise.shared.generated.resources.collection_retry
 import cardwise.shared.generated.resources.friends_accept
 import cardwise.shared.generated.resources.friends_are_friends
 import cardwise.shared.generated.resources.friends_cancel
@@ -106,7 +105,7 @@ private fun LazyListScope.friends(state: FriendsUiState, viewModel: FriendsViewM
     val friends = state.friends.filter { it.username.contains(query, ignoreCase = true) }
     val others = state.results.filter { it.friendship != SearchResult.Friendship.FRIENDS }
     when {
-        state.loadFailed -> item { ErrorState(stringResource(Res.string.friends_error_title), viewModel::refresh) }
+        state.loadFailed -> item { ErrorState(CardwiseIcon.Users, stringResource(Res.string.friends_error_title), viewModel::refresh) }
         state.isLoading && state.friends.isEmpty() -> Unit
         friends.isEmpty() && others.isEmpty() -> when {
             query.isEmpty() -> item {
@@ -145,7 +144,7 @@ private fun LazyListScope.requests(state: FriendsUiState, viewModel: FriendsView
     val incoming = state.incoming.filter { it.user.username.contains(query, ignoreCase = true) }
     val outgoing = state.outgoing.filter { it.user.username.contains(query, ignoreCase = true) }
     when {
-        state.loadFailed -> item { ErrorState(stringResource(Res.string.friends_error_title), viewModel::refresh) }
+        state.loadFailed -> item { ErrorState(CardwiseIcon.Users, stringResource(Res.string.friends_error_title), viewModel::refresh) }
         state.isLoading && state.incoming.isEmpty() && state.outgoing.isEmpty() -> Unit
         incoming.isEmpty() && outgoing.isEmpty() -> item {
             if (query.isEmpty()) {
@@ -243,29 +242,7 @@ private fun SearchRow(result: SearchResult, busy: Boolean, viewModel: FriendsVie
     )
 }
 
-/** Initials until users can upload a profile picture. */
-@Composable
-private fun UserAvatar(username: String) {
-    Avatar(initials = username.take(2).uppercase())
-}
-
 @Composable
 private fun NoMatches() {
     EmptyState(CardwiseIcon.Search, stringResource(Res.string.friends_empty_title), stringResource(Res.string.friends_empty_message))
-}
-
-@Composable
-private fun ErrorState(title: String, onRetry: () -> Unit) {
-    EmptyState(
-        icon = CardwiseIcon.Users,
-        title = title,
-        message = stringResource(Res.string.collection_error_message),
-        action = {
-            CardwiseButton(
-                text = stringResource(Res.string.collection_retry),
-                onClick = onRetry,
-                variant = ButtonVariant.Soft,
-            )
-        },
-    )
 }

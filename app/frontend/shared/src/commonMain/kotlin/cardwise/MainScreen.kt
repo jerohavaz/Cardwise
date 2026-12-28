@@ -52,6 +52,8 @@ import cardwise.pokedex.PokedexViewModel
 import cardwise.profile.ProfileScreen
 import cardwise.scan.ScanScreen
 import cardwise.scan.ScanViewModel
+import cardwise.trading.TradingScreen
+import cardwise.trading.TradingViewModel
 import cardwise.designsystem.components.MainNavigationBar
 import cardwise.designsystem.components.MainTab
 import cardwise.designsystem.theme.CardwiseTheme
@@ -82,6 +84,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     // The long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
     val hidesBarOnScroll = when (tab) {
         MainTab.Pokedex -> pokedexCardId == null
+        MainTab.Trading -> false
         MainTab.Collection -> collectionPage == CollectionPage.Overview
         MainTab.Friends -> friendsUserId != null
         MainTab.Profile -> false
@@ -123,6 +126,9 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                             onBack = { pokedexCardId = null },
                         )
                     }
+                }
+                MainTab.Trading -> key(barTaps) {
+                    TradingScreen(viewModel = viewModel(key = "trading-$username") { TradingViewModel(api) })
                 }
                 // One view model per user, so a new sign-in never shows the previous user's cards.
                 MainTab.Collection -> key(barTaps) {

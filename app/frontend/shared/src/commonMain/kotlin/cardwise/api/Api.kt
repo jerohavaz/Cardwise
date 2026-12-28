@@ -6,6 +6,8 @@ import cardwise.api.generated.apis.CatalogApi.SortSearchCatalog
 import cardwise.api.generated.apis.CollectionApi
 import cardwise.api.generated.apis.FriendsApi
 import cardwise.api.generated.apis.SessionsApi
+import cardwise.api.generated.apis.TradesApi
+import cardwise.api.generated.apis.TradesApi.BoxListTradeOffers
 import cardwise.api.generated.apis.UsersApi
 import cardwise.api.generated.models.AddInputBody
 import cardwise.api.generated.models.CardResponse
@@ -14,6 +16,7 @@ import cardwise.api.generated.models.ChallengeInputBody
 import cardwise.api.generated.models.ChangeInputBody
 import cardwise.api.generated.models.ClaimUsernameInputBody
 import cardwise.api.generated.models.CollectionEntryBody
+import cardwise.api.generated.models.Counts
 import cardwise.api.generated.models.EntryBody
 import cardwise.api.generated.models.Filters
 import cardwise.api.generated.models.Friend
@@ -25,6 +28,7 @@ import cardwise.api.generated.models.RefreshInputBody
 import cardwise.api.generated.models.SearchResult
 import cardwise.api.generated.models.SendInputBody
 import cardwise.api.generated.models.Summary
+import cardwise.api.generated.models.TradeOfferSummary
 import cardwise.api.generated.models.VerifyInputBody
 import cardwise.api.generated.models.VerifyOutputBody
 import cardwise.auth.TokenStore
@@ -50,6 +54,7 @@ class Api(baseUrl: String, private val store: TokenStore) {
     private val collection = CollectionApi(baseUrl, client)
     private val catalog = CatalogApi(baseUrl, client)
     private val friends = FriendsApi(baseUrl, client)
+    private val trades = TradesApi(baseUrl, client)
 
     /** Sends a 6-digit sign-in code to the email address. */
     suspend fun requestCode(email: String): ChallengeBody =
@@ -184,6 +189,17 @@ class Api(baseUrl: String, private val store: TokenStore) {
      */
     suspend fun friendCollection(userId: String, query: String, offset: Int, limit: Int): List<CollectionEntryBody> =
         friends.listFriendCollection(userId, q = query.ifBlank { null }, limit = limit, offset = offset).body()
+
+    /**
+     * Returns one page of the user's trade offers in a box, newest first:
+     * at most [limit] (backend maximum 50) from [offset] on.
+     */
+    suspend fun listTrades(box: BoxListTradeOffers, offset: Int, limit: Int): List<TradeOfferSummary> =
+        trades.listTradeOffers(box, limit = limit, offset = offset).body()
+
+    /** Returns how many open trade offers wait for the user and how many the user sent. */
+    suspend fun tradeCounts(): Counts =
+        trades.getTradeOfferCounts().body()
 
     /** Makes the client load the tokens from the store again. */
     private fun resetTokens() {

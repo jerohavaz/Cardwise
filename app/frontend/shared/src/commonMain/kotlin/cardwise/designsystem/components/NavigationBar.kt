@@ -36,10 +36,12 @@ import cardwise.shared.generated.resources.nav_pokedex
 import cardwise.shared.generated.resources.nav_collection
 import cardwise.shared.generated.resources.nav_friends
 import cardwise.shared.generated.resources.nav_profile
+import cardwise.shared.generated.resources.nav_trading
 
 /** The main tabs of the app. */
 enum class MainTab(val label: StringResource, val icon: CardwiseIcon) {
     Pokedex(Res.string.nav_pokedex, CardwiseIcon.Home),
+    Trading(Res.string.nav_trading, CardwiseIcon.Trade),
     Collection(Res.string.nav_collection, CardwiseIcon.Layers),
     Friends(Res.string.nav_friends, CardwiseIcon.Users),
     Profile(Res.string.nav_profile, CardwiseIcon.User),

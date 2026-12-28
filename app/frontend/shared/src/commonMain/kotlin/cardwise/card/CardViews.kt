@@ -5,11 +5,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cardwise.ApiBaseUrl
 import cardwise.api.generated.models.CardResponse
 import cardwise.api.generated.models.PricelessCard
 import cardwise.api.generated.models.PricelessVariant
+import cardwise.api.generated.models.TradeThumbnail
 import cardwise.api.generated.models.Variant
 import cardwise.designsystem.components.CardArtwork
 import cardwise.shared.generated.resources.Res
@@ -27,10 +29,14 @@ fun CardThumbnail(card: CardResponse) = CardThumbnail(card.imageLow)
 @Composable
 fun CardThumbnail(card: PricelessCard) = CardThumbnail(card.imageLow)
 
+/** A card of a trade offer, small enough to show several in a row. */
 @Composable
-private fun CardThumbnail(imagePath: String?) {
+fun CardThumbnail(card: TradeThumbnail) = CardThumbnail(card.imageLow, width = 39.dp)
+
+@Composable
+private fun CardThumbnail(imagePath: String?, width: Dp = 56.dp) {
     CardArtwork(
-        modifier = Modifier.width(56.dp),
+        modifier = Modifier.width(width),
         cornerRadius = 4.dp,
         image = if (imagePath == null) null else {
             {

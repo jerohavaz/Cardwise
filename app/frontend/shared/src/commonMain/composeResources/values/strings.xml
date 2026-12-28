@@ -3,6 +3,7 @@
 <resources>
     <!-- Navigation -->
     <string name="nav_pokedex">Pokédex</string>
+    <string name="nav_trading">Trading</string>
     <string name="nav_collection">Sammlung</string>
     <string name="nav_friends">Freunde</string>
     <string name="nav_profile">Profil</string>
@@ -201,6 +202,28 @@
     <string name="collector_empty_message">%1$s hat noch keine Karten in der Sammlung.</string>
     <string name="collector_remove_title">Freund entfernen?</string>
     <string name="collector_remove_message">%1$s wird aus deinen Freunden entfernt.</string>
+
+    <!-- Trading -->
+    <string name="trading_eyebrow">Cardwise / Trading</string>
+    <string name="trading_subtitle">Fair tauschen. Gemeinsam sammeln.</string>
+    <string name="trading_view_incoming">Eingang (%1$d)</string>
+    <string name="trading_view_sent">Gesendet</string>
+    <string name="trading_view_done">Erledigt</string>
+    <string name="trading_offer_incoming">%1$s · Möchte mit dir tauschen</string>
+    <string name="trading_offer_other">%1$s · Handelsangebot</string>
+    <string name="trading_more_cards">+%1$d</string>
+    <string name="trading_status_incoming">Eingang</string>
+    <string name="trading_status_sent">Gesendet</string>
+    <string name="trading_status_accepted">Angenommen</string>
+    <string name="trading_status_declined">Abgelehnt</string>
+    <string name="trading_status_cancelled">Zurückgezogen</string>
+    <string name="trading_status_countered">Gegenangebot</string>
+    <string name="trading_empty_title">Keine Angebote</string>
+    <string name="trading_incoming_empty_message">Hier erscheinen Angebote, die du von Freunden bekommst.</string>
+    <string name="trading_sent_empty_message">Hier erscheinen Angebote, die du gesendet hast.</string>
+    <string name="trading_done_empty_title">Noch keine Tauschgeschäfte</string>
+    <string name="trading_done_empty_message">Abgeschlossene Tausche erscheinen hier.</string>
+    <string name="trading_error_title">Angebote nicht geladen</string>
 
     <!-- Profil -->
     <string name="profile_eyebrow">Cardwise / Profil</string>
