@@ -41,6 +41,8 @@ import cardwise.collection.CollectionViewModel
 import cardwise.details.CardDetailsScreen
 import cardwise.details.CardDetailsViewModel
 import cardwise.details.OwnedVariant
+import cardwise.friends.CollectorProfileScreen
+import cardwise.friends.CollectorProfileViewModel
 import cardwise.friends.FriendsScreen
 import cardwise.friends.FriendsViewModel
 import cardwise.manual.ManualAddScreen
@@ -73,13 +75,15 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     var detailsBack by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
     // Card details opened from the Pokédex; null shows the catalog.
     var pokedexCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Collector profile opened from the friends tab; null shows the friends.
+    var friendsUserId by rememberSaveable { mutableStateOf<String?>(null) }
     // Counts the taps on the bar. Each tap builds the page anew, so a tap on the open tab scrolls its list to the top.
     var barTaps by remember { mutableIntStateOf(0) }
-    // The two long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
+    // The long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
     val hidesBarOnScroll = when (tab) {
         MainTab.Pokedex -> pokedexCardId == null
         MainTab.Collection -> collectionPage == CollectionPage.Overview
-        MainTab.Friends -> false
+        MainTab.Friends -> friendsUserId != null
         MainTab.Profile -> false
     }
     val density = LocalDensity.current
@@ -171,7 +175,20 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     }
                 }
                 MainTab.Friends -> key(barTaps) {
-                    FriendsScreen(viewModel = viewModel(key = "friends-$username") { FriendsViewModel(api) })
+                    PlatformBackHandler(enabled = friendsUserId != null) { friendsUserId = null }
+                    val userId = friendsUserId
+                    if (userId == null) {
+                        FriendsScreen(
+                            viewModel = viewModel(key = "friends-$username") { FriendsViewModel(api) },
+                            onOpenProfile = { friendsUserId = it },
+                        )
+                    } else {
+                        CollectorProfileScreen(
+                            viewModel = viewModel(key = "collector-$username") { CollectorProfileViewModel(api) },
+                            userId = userId,
+                            onBack = { friendsUserId = null },
+                        )
+                    }
                 }
                 MainTab.Profile -> ProfileScreen(username, email, onLogout)
             }
@@ -189,6 +206,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     tab = it
                     pokedexCardId = null
                     collectionPage = CollectionPage.Overview
+                    friendsUserId = null
                     barTaps++
                 },
                 modifier = Modifier.safeDrawingPadding().padding(horizontal = 15.dp, vertical = 12.dp),

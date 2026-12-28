@@ -13,12 +13,14 @@ import cardwise.api.generated.models.ChallengeBody
 import cardwise.api.generated.models.ChallengeInputBody
 import cardwise.api.generated.models.ChangeInputBody
 import cardwise.api.generated.models.ClaimUsernameInputBody
+import cardwise.api.generated.models.CollectionEntryBody
 import cardwise.api.generated.models.EntryBody
 import cardwise.api.generated.models.Filters
 import cardwise.api.generated.models.Friend
 import cardwise.api.generated.models.FriendRequests
 import cardwise.api.generated.models.GetMeOutputBody
 import cardwise.api.generated.models.PriceSnapshot
+import cardwise.api.generated.models.Profile
 import cardwise.api.generated.models.RefreshInputBody
 import cardwise.api.generated.models.SearchResult
 import cardwise.api.generated.models.SendInputBody
@@ -166,6 +168,22 @@ class Api(baseUrl: String, private val store: TokenStore) {
     suspend fun cancelFriendRequest(requestId: String) {
         friends.cancelFriendRequest(requestId)
     }
+
+    /** Ends the friendship with the user. */
+    suspend fun removeFriend(userId: String) {
+        friends.removeFriend(userId)
+    }
+
+    /** Returns another user's card counts and the friendship with them. */
+    suspend fun userProfile(userId: String): Profile =
+        friends.getUserProfile(userId).body()
+
+    /**
+     * Returns one page of a friend's collection, without prices, searched by card name, set name or number:
+     * at most [limit] (backend maximum 100) from [offset] on.
+     */
+    suspend fun friendCollection(userId: String, query: String, offset: Int, limit: Int): List<CollectionEntryBody> =
+        friends.listFriendCollection(userId, q = query.ifBlank { null }, limit = limit, offset = offset).body()
 
     /** Makes the client load the tokens from the store again. */
     private fun resetTokens() {

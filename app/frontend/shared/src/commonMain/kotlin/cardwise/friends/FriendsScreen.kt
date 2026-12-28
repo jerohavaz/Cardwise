@@ -57,9 +57,9 @@ import cardwise.shared.generated.resources.friends_view_mine
 import cardwise.shared.generated.resources.nav_friends
 import org.jetbrains.compose.resources.stringResource
 
-/** The friends tab: friends and other users in "Friends", open requests in "Requests". */
+/** The friends tab: friends and other users in "Friends", open requests in "Requests". Each row opens the user's profile. */
 @Composable
-fun FriendsScreen(viewModel: FriendsViewModel) {
+fun FriendsScreen(viewModel: FriendsViewModel, onOpenProfile: (userId: String) -> Unit) {
     val state = viewModel.state
     LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -94,14 +94,14 @@ fun FriendsScreen(viewModel: FriendsViewModel) {
             )
         }
         when (state.view) {
-            FriendsView.Friends -> friends(state, viewModel)
-            FriendsView.Requests -> requests(state, viewModel)
+            FriendsView.Friends -> friends(state, viewModel, onOpenProfile)
+            FriendsView.Requests -> requests(state, viewModel, onOpenProfile)
         }
     }
 }
 
 /** The friends; while searching, the other users the query finds follow below. */
-private fun LazyListScope.friends(state: FriendsUiState, viewModel: FriendsViewModel) {
+private fun LazyListScope.friends(state: FriendsUiState, viewModel: FriendsViewModel, onOpen: (String) -> Unit) {
     val query = state.query.trim()
     val friends = state.friends.filter { it.username.contains(query, ignoreCase = true) }
     val others = state.results.filter { it.friendship != SearchResult.Friendship.FRIENDS }
@@ -125,13 +125,14 @@ private fun LazyListScope.friends(state: FriendsUiState, viewModel: FriendsViewM
                     name = friend.username,
                     subtitle = stringResource(Res.string.friends_since, formatDate(friend.since)),
                     avatar = { UserAvatar(friend.username) },
+                    onClick = { onOpen(friend.id) },
                 )
             }
             if (others.isNotEmpty()) {
                 item { SectionHeader(stringResource(Res.string.friends_others)) }
                 items(others, key = { it.id }) { result ->
                     // An action on a result is tracked by the user or, for an open request, by the request.
-                    SearchRow(result, busy = result.id in state.busy || result.requestId?.let { it in state.busy } == true, viewModel)
+                    SearchRow(result, busy = result.id in state.busy || result.requestId?.let { it in state.busy } == true, viewModel, onOpen)
                 }
             }
         }
@@ -139,7 +140,7 @@ private fun LazyListScope.friends(state: FriendsUiState, viewModel: FriendsViewM
 }
 
 /** Received requests, then sent ones; the search field filters both by username. */
-private fun LazyListScope.requests(state: FriendsUiState, viewModel: FriendsViewModel) {
+private fun LazyListScope.requests(state: FriendsUiState, viewModel: FriendsViewModel, onOpen: (String) -> Unit) {
     val query = state.query.trim()
     val incoming = state.incoming.filter { it.user.username.contains(query, ignoreCase = true) }
     val outgoing = state.outgoing.filter { it.user.username.contains(query, ignoreCase = true) }
@@ -154,18 +155,19 @@ private fun LazyListScope.requests(state: FriendsUiState, viewModel: FriendsView
             }
         }
         else -> {
-            items(incoming, key = { it.id }) { request -> IncomingRow(request, request.id in state.busy, viewModel) }
-            items(outgoing, key = { it.id }) { request -> OutgoingRow(request, request.id in state.busy, viewModel) }
+            items(incoming, key = { it.id }) { request -> IncomingRow(request, request.id in state.busy, viewModel, onOpen) }
+            items(outgoing, key = { it.id }) { request -> OutgoingRow(request, request.id in state.busy, viewModel, onOpen) }
         }
     }
 }
 
 @Composable
-private fun IncomingRow(request: FriendRequest, busy: Boolean, viewModel: FriendsViewModel) {
+private fun IncomingRow(request: FriendRequest, busy: Boolean, viewModel: FriendsViewModel, onOpen: (String) -> Unit) {
     PersonRow(
         name = request.user.username,
         subtitle = stringResource(Res.string.friends_request_received),
         avatar = { UserAvatar(request.user.username) },
+        onClick = { onOpen(request.user.id) },
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircleIconButton(
@@ -185,11 +187,12 @@ private fun IncomingRow(request: FriendRequest, busy: Boolean, viewModel: Friend
 }
 
 @Composable
-private fun OutgoingRow(request: FriendRequest, busy: Boolean, viewModel: FriendsViewModel) {
+private fun OutgoingRow(request: FriendRequest, busy: Boolean, viewModel: FriendsViewModel, onOpen: (String) -> Unit) {
     PersonRow(
         name = request.user.username,
         subtitle = stringResource(Res.string.friends_request_sent),
         avatar = { UserAvatar(request.user.username) },
+        onClick = { onOpen(request.user.id) },
         trailing = {
             CardwiseButton(
                 text = stringResource(Res.string.friends_cancel),
@@ -202,7 +205,7 @@ private fun OutgoingRow(request: FriendRequest, busy: Boolean, viewModel: Friend
 }
 
 @Composable
-private fun SearchRow(result: SearchResult, busy: Boolean, viewModel: FriendsViewModel) {
+private fun SearchRow(result: SearchResult, busy: Boolean, viewModel: FriendsViewModel, onOpen: (String) -> Unit) {
     val requestId = result.requestId
     PersonRow(
         name = result.username,
@@ -212,6 +215,7 @@ private fun SearchRow(result: SearchResult, busy: Boolean, viewModel: FriendsVie
             else -> null
         },
         avatar = { UserAvatar(result.username) },
+        onClick = { onOpen(result.id) },
         trailing = {
             when {
                 result.friendship == SearchResult.Friendship.FRIENDS -> CardwiseBadge(stringResource(Res.string.friends_are_friends))
