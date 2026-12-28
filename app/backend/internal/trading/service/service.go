@@ -201,24 +201,29 @@ func (s *Service) Create(ctx context.Context, senderID uuid.UUID, p CreateParams
 	if err != nil {
 		return Offer{}, err
 	}
-	var id uuid.UUID
+	var offer Offer
 	err = s.store.WithinTx(ctx, func(r Repository) error {
-		id, err = createOffer(ctx, r, NewOffer{
+		id, err := createOffer(ctx, r, NewOffer{
 			SenderID:   senderID,
 			ReceiverID: p.ReceiverID,
 			Message:    message,
 			Give:       p.Give,
 			Get:        p.Get,
 		})
+		if err != nil {
+			return err
+		}
+		offer, err = r.Offer(ctx, id)
 		return err
 	})
 	if err != nil {
 		return Offer{}, err
 	}
-	return s.store.Repository().Offer(ctx, id)
+	return offer, nil
 }
 
 func (s *Service) Accept(ctx context.Context, userID, id uuid.UUID) (Offer, error) {
+	var offer Offer
 	err := s.store.WithinTx(ctx, func(r Repository) error {
 		head, err := lockPending(ctx, r, userID, id)
 		if err != nil {
@@ -241,12 +246,16 @@ func (s *Service) Accept(ctx context.Context, userID, id uuid.UUID) (Offer, erro
 		if err := moveCards(ctx, r, head, items); err != nil {
 			return err
 		}
-		return r.SetStatus(ctx, id, StatusAccepted)
+		if err := r.SetStatus(ctx, id, StatusAccepted); err != nil {
+			return err
+		}
+		offer, err = r.Offer(ctx, id)
+		return err
 	})
 	if err != nil {
 		return Offer{}, err
 	}
-	return s.store.Repository().Offer(ctx, id)
+	return offer, nil
 }
 
 func (s *Service) Decline(ctx context.Context, userID, id uuid.UUID) (Offer, error) {
@@ -269,7 +278,7 @@ func (s *Service) Counter(
 	if err != nil {
 		return Offer{}, err
 	}
-	var counterID uuid.UUID
+	var offer Offer
 	err = s.store.WithinTx(ctx, func(r Repository) error {
 		head, err := lockPending(ctx, r, userID, id)
 		if err != nil {
@@ -281,7 +290,7 @@ func (s *Service) Counter(
 		if err := r.SetStatus(ctx, id, StatusCountered); err != nil {
 			return err
 		}
-		counterID, err = createOffer(ctx, r, NewOffer{
+		counterID, err := createOffer(ctx, r, NewOffer{
 			SenderID:        head.ReceiverID,
 			ReceiverID:      head.SenderID,
 			Message:         message,
@@ -289,15 +298,20 @@ func (s *Service) Counter(
 			Give:            p.Give,
 			Get:             p.Get,
 		})
+		if err != nil {
+			return err
+		}
+		offer, err = r.Offer(ctx, counterID)
 		return err
 	})
 	if err != nil {
 		return Offer{}, err
 	}
-	return s.store.Repository().Offer(ctx, counterID)
+	return offer, nil
 }
 
 func (s *Service) close(ctx context.Context, userID, id uuid.UUID, status string) (Offer, error) {
+	var offer Offer
 	err := s.store.WithinTx(ctx, func(r Repository) error {
 		head, err := lockPending(ctx, r, userID, id)
 		if err != nil {
@@ -309,12 +323,16 @@ func (s *Service) close(ctx context.Context, userID, id uuid.UUID, status string
 		if status == StatusDeclined && head.ReceiverID != userID {
 			return ErrNotReceiver
 		}
-		return r.SetStatus(ctx, id, status)
+		if err := r.SetStatus(ctx, id, status); err != nil {
+			return err
+		}
+		offer, err = r.Offer(ctx, id)
+		return err
 	})
 	if err != nil {
 		return Offer{}, err
 	}
-	return s.store.Repository().Offer(ctx, id)
+	return offer, nil
 }
 
 func createOffer(ctx context.Context, r Repository, offer NewOffer) (uuid.UUID, error) {
