@@ -93,6 +93,7 @@ SELECT
     u.username,
     u.display_name,
     u.bio,
+    u.avatar_object_key,
     (
         SELECT COALESCE(SUM(e.quantity), 0)
         FROM inventory_entries e
@@ -125,6 +126,7 @@ type GetProfileRow struct {
 	Username           *string
 	DisplayName        *string
 	Bio                *string
+	AvatarObjectKey    *string
 	TotalCards         int64
 	UniqueCards        int64
 	FriendshipID       *uuid.UUID
@@ -140,6 +142,7 @@ func (q *Queries) GetProfile(ctx context.Context, arg GetProfileParams) (GetProf
 		&i.Username,
 		&i.DisplayName,
 		&i.Bio,
+		&i.AvatarObjectKey,
 		&i.TotalCards,
 		&i.UniqueCards,
 		&i.FriendshipID,

@@ -108,6 +108,7 @@ SELECT
     u.username,
     u.display_name,
     u.bio,
+    u.avatar_object_key,
     (
         SELECT COALESCE(SUM(e.quantity), 0)
         FROM inventory_entries e
