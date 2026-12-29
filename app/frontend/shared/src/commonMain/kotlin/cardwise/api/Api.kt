@@ -28,6 +28,7 @@ import cardwise.api.generated.models.RefreshInputBody
 import cardwise.api.generated.models.SearchResult
 import cardwise.api.generated.models.SendInputBody
 import cardwise.api.generated.models.Summary
+import cardwise.api.generated.models.TradeOffer
 import cardwise.api.generated.models.TradeOfferSummary
 import cardwise.api.generated.models.VerifyInputBody
 import cardwise.api.generated.models.VerifyOutputBody
@@ -200,6 +201,22 @@ class Api(baseUrl: String, private val store: TokenStore) {
     /** Returns how many open trade offers wait for the user and how many the user sent. */
     suspend fun tradeCounts(): Counts =
         trades.getTradeOfferCounts().body()
+
+    /** Returns one trade offer with the cards of both sides. */
+    suspend fun trade(id: String): TradeOffer =
+        trades.getTradeOffer(id).body()
+
+    /** Accepts an offer sent to the user: the cards change owners. Returns the offer as it is afterwards. */
+    suspend fun acceptTrade(id: String): TradeOffer =
+        trades.acceptTradeOffer(id).body()
+
+    /** Declines an offer sent to the user. Returns the offer as it is afterwards. */
+    suspend fun declineTrade(id: String): TradeOffer =
+        trades.declineTradeOffer(id).body()
+
+    /** Withdraws an offer the user sent. Returns the offer as it is afterwards. */
+    suspend fun cancelTrade(id: String): TradeOffer =
+        trades.cancelTradeOffer(id).body()
 
     /** Makes the client load the tokens from the store again. */
     private fun resetTokens() {
