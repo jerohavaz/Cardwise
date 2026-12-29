@@ -233,10 +233,15 @@ fun ErrorState(icon: CardwiseIcon, title: String, onRetry: () -> Unit) {
     )
 }
 
-/** Action bar fixed above the navigation bar with a soft gradient on top. */
+/**
+ * Action bar fixed above the navigation bar with a soft gradient on top.
+ *
+ * @param bottomSpace room below the bar; smaller on pages that hide the navigation bar while scrolling
+ */
 @Composable
 fun BoxScope.StickyActionBar(
     modifier: Modifier = Modifier,
+    bottomSpace: Dp = NavBarSpace,
     content: @Composable () -> Unit,
 ) {
     val screen = CardwiseTheme.colors.screen
@@ -245,7 +250,7 @@ fun BoxScope.StickyActionBar(
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
             .background(Brush.verticalGradient(0f to screen.copy(alpha = 0f), 0.09f to screen))
-            .padding(top = 26.dp, bottom = NavBarSpace),
+            .padding(top = 26.dp, bottom = bottomSpace),
     ) {
         content()
     }

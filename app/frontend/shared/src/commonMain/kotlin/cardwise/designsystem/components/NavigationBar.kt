@@ -54,6 +54,13 @@ enum class MainTab(val label: StringResource, val icon: CardwiseIcon) {
 val NavBarSpace: Dp
     @Composable get() = 110.dp + WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
 
+/** What is left of [NavBarSpace] while the bar is hidden: its margin to the edge of the screen. */
+val HiddenNavBarSpace: Dp
+    @Composable get() = 12.dp + WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+
+/** Duration of the bar sliding away and back; slow enough to look calm. */
+const val NavBarSlideMillis = 550
+
 /** Floating bottom navigation bar. It overlaps the content, see [NavBarSpace]. */
 @Composable
 fun MainNavigationBar(

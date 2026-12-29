@@ -60,6 +60,7 @@ import cardwise.trading.TradingScreen
 import cardwise.trading.TradingViewModel
 import cardwise.designsystem.components.MainNavigationBar
 import cardwise.designsystem.components.MainTab
+import cardwise.designsystem.components.NavBarSlideMillis
 import cardwise.designsystem.theme.CardwiseTheme
 import kotlin.math.sign
 
@@ -93,7 +94,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     // The long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
     val hidesBarOnScroll = when (tab) {
         MainTab.Pokedex -> pokedexCardId == null
-        MainTab.Trading -> tradeOfferId == null && !tradeBuilder
+        MainTab.Trading -> true
         MainTab.Collection -> collectionPage == CollectionPage.Overview
         MainTab.Friends -> friendsUserId != null
         MainTab.Profile -> false
@@ -103,7 +104,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
         with(density) { NavBarScroll(hideAfter = NavBarHideAfter.toPx(), showAfter = NavBarShowAfter.toPx()) }
     }
     // A page opened from a list starts with the bar, and so does the list when coming back.
-    LaunchedEffect(hidesBarOnScroll) { barScroll.show() }
+    LaunchedEffect(hidesBarOnScroll, tradeOfferId, tradeBuilder) { barScroll.show() }
     Box(
         Modifier
             .fillMaxSize()
@@ -151,6 +152,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                             viewModel = viewModel(key = "trade-builder-$username") { TradeBuilderViewModel(api) },
                             friendId = friendsUserId,
                             counterOfferId = offerId,
+                            navBarHidden = barScroll.hidden,
                             onBack = closeBuilder,
                             // The sent offer opens, so the user sees what went out.
                             onSent = {
@@ -275,9 +277,6 @@ private val NavBarHideAfter = 280.dp
 
 /** How far the user scrolls back up before the bar returns. */
 private val NavBarShowAfter = 72.dp
-
-/** Duration of the bar sliding away and back; slow enough to look calm. */
-private const val NavBarSlideMillis = 550
 
 /**
  * Follows the scrolling of a list to hide the navigation bar: after [hideAfter] pixels downwards it

@@ -1,5 +1,7 @@
 package cardwise.trading
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +17,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,6 +33,8 @@ import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.CardwiseTextField
 import cardwise.designsystem.components.EmptyState
 import cardwise.designsystem.components.ErrorState
+import cardwise.designsystem.components.HiddenNavBarSpace
+import cardwise.designsystem.components.NavBarSlideMillis
 import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.PersonRow
 import cardwise.designsystem.components.ScreenHeader
@@ -78,12 +83,14 @@ private val ActionBarSpace = 76.dp
 /**
  * Builds a trade offer: pick a friend, pick cards on both sides, then send it with an optional message.
  * With [friendId] the friend is already set; with [counterOfferId] the offer answers that one and starts with its cards.
+ * With [navBarHidden] the button at the bottom takes the place of the navigation bar.
  */
 @Composable
 fun TradeBuilderScreen(
     viewModel: TradeBuilderViewModel,
     friendId: String?,
     counterOfferId: String?,
+    navBarHidden: Boolean,
     onBack: () -> Unit,
     onSent: (String) -> Unit,
 ) {
@@ -91,6 +98,7 @@ fun TradeBuilderScreen(
     val friend = state.friend
     val counter = counterOfferId != null
     LaunchedEffect(friendId, counterOfferId) { viewModel.start(friendId, counterOfferId) }
+    val barSpace by animateDpAsState(if (navBarHidden) HiddenNavBarSpace else NavBarSpace, tween(NavBarSlideMillis))
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -117,7 +125,7 @@ fun TradeBuilderScreen(
             }
         }
         if (friend != null && !state.isLoading && !state.loadFailed) {
-            StickyActionBar {
+            StickyActionBar(bottomSpace = barSpace) {
                 CardwiseButton(
                     text = stringResource(Res.string.trade_builder_continue),
                     onClick = viewModel::review,
@@ -129,9 +137,7 @@ fun TradeBuilderScreen(
     }
 
     if (state.reviewing) {
-        Summary(state, counter, onMessageChange = viewModel::onMessageChange, onDismiss = viewModel::dismissReview) {
-            viewModel.send(counterOfferId, onSent)
-        }
+        Summary(viewModel, counter) { viewModel.send(counterOfferId, onSent) }
     }
 }
 
@@ -260,21 +266,17 @@ private fun PickRow(name: String, meta: String, available: Int, picked: Int, onP
 
 /** The last step: how many cards go each way, the optional message and the send button. */
 @Composable
-private fun Summary(
-    state: TradeBuilderUiState,
-    counter: Boolean,
-    onMessageChange: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onSend: () -> Unit,
-) {
-    BottomSheet(title = stringResource(Res.string.trade_builder_summary), onDismiss = onDismiss) {
+private fun Summary(viewModel: TradeBuilderViewModel, counter: Boolean, onSend: () -> Unit) {
+    BottomSheet(title = stringResource(Res.string.trade_builder_summary), onDismiss = viewModel::dismissReview) {
+        // Read in here and not handed in: the sheet draws on its own, and a text that reaches the field late moves its cursor.
+        val state = viewModel.state
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatCard(state.giveCount.toString(), stringResource(Res.string.trade_offer_you_give), Modifier.weight(1f))
             StatCard(state.getCount.toString(), stringResource(Res.string.trade_offer_you_get), Modifier.weight(1f))
         }
         CardwiseTextField(
             value = state.message,
-            onValueChange = onMessageChange,
+            onValueChange = viewModel::onMessageChange,
             label = stringResource(Res.string.trade_builder_message),
             placeholder = stringResource(Res.string.trade_builder_message_placeholder),
             modifier = Modifier.padding(top = 16.dp),
