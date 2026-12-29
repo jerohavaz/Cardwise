@@ -52,6 +52,8 @@ import cardwise.pokedex.PokedexViewModel
 import cardwise.profile.ProfileScreen
 import cardwise.scan.ScanScreen
 import cardwise.scan.ScanViewModel
+import cardwise.trading.TradeBuilderScreen
+import cardwise.trading.TradeBuilderViewModel
 import cardwise.trading.TradeOfferScreen
 import cardwise.trading.TradeOfferViewModel
 import cardwise.trading.TradingScreen
@@ -81,6 +83,9 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     var pokedexCardId by rememberSaveable { mutableStateOf<String?>(null) }
     // Trade offer opened from the trading tab; null shows the offers.
     var tradeOfferId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The offer builder, on top of the trading tab. It starts with the collector profile's user when opened from
+    // there, and answers the open trade offer when opened from that one.
+    var tradeBuilder by rememberSaveable { mutableStateOf(false) }
     // Collector profile opened from the friends tab; null shows the friends.
     var friendsUserId by rememberSaveable { mutableStateOf<String?>(null) }
     // Counts the taps on the bar. Each tap builds the page anew, so a tap on the open tab scrolls its list to the top.
@@ -88,7 +93,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     // The long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
     val hidesBarOnScroll = when (tab) {
         MainTab.Pokedex -> pokedexCardId == null
-        MainTab.Trading -> tradeOfferId == null
+        MainTab.Trading -> tradeOfferId == null && !tradeBuilder
         MainTab.Collection -> collectionPage == CollectionPage.Overview
         MainTab.Friends -> friendsUserId != null
         MainTab.Profile -> false
@@ -132,18 +137,38 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     }
                 }
                 MainTab.Trading -> key(barTaps) {
-                    PlatformBackHandler(enabled = tradeOfferId != null) { tradeOfferId = null }
+                    // Leaving the builder leads back to where it was opened: the profile, the offer or the offers.
+                    val closeBuilder = {
+                        tradeBuilder = false
+                        if (friendsUserId != null) tab = MainTab.Friends
+                    }
+                    PlatformBackHandler(enabled = tradeBuilder || tradeOfferId != null) {
+                        if (tradeBuilder) closeBuilder() else tradeOfferId = null
+                    }
                     val offerId = tradeOfferId
-                    if (offerId == null) {
-                        TradingScreen(
-                            viewModel = viewModel(key = "trading-$username") { TradingViewModel(api) },
-                            onOpenOffer = { tradeOfferId = it },
+                    when {
+                        tradeBuilder -> TradeBuilderScreen(
+                            viewModel = viewModel(key = "trade-builder-$username") { TradeBuilderViewModel(api) },
+                            friendId = friendsUserId,
+                            counterOfferId = offerId,
+                            onBack = closeBuilder,
+                            // The sent offer opens, so the user sees what went out.
+                            onSent = {
+                                tradeBuilder = false
+                                friendsUserId = null
+                                tradeOfferId = it
+                            },
                         )
-                    } else {
-                        TradeOfferScreen(
+                        offerId != null -> TradeOfferScreen(
                             viewModel = viewModel(key = "trade-offer-$username") { TradeOfferViewModel(api) },
                             offerId = offerId,
                             onBack = { tradeOfferId = null },
+                            onCounter = { tradeBuilder = true },
+                        )
+                        else -> TradingScreen(
+                            viewModel = viewModel(key = "trading-$username") { TradingViewModel(api) },
+                            onOpenOffer = { tradeOfferId = it },
+                            onNewOffer = { tradeBuilder = true },
                         )
                     }
                 }
@@ -210,6 +235,11 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                             viewModel = viewModel(key = "collector-$username") { CollectorProfileViewModel(api) },
                             userId = userId,
                             onBack = { friendsUserId = null },
+                            onOffer = {
+                                tradeOfferId = null
+                                tradeBuilder = true
+                                tab = MainTab.Trading
+                            },
                         )
                     }
                 }
@@ -230,6 +260,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     pokedexCardId = null
                     collectionPage = CollectionPage.Overview
                     tradeOfferId = null
+                    tradeBuilder = false
                     friendsUserId = null
                     barTaps++
                 },

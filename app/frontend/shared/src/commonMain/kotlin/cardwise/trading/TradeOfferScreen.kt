@@ -40,6 +40,7 @@ import cardwise.shared.generated.resources.trade_offer_accept_message
 import cardwise.shared.generated.resources.trade_offer_accept_title
 import cardwise.shared.generated.resources.trade_offer_action_failed
 import cardwise.shared.generated.resources.trade_offer_cards_missing
+import cardwise.shared.generated.resources.trade_offer_counter
 import cardwise.shared.generated.resources.trade_offer_decline
 import cardwise.shared.generated.resources.trade_offer_decline_message
 import cardwise.shared.generated.resources.trade_offer_decline_title
@@ -58,7 +59,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** One trade offer: the other user, the cards of both sides, the message and the answers the user can give. */
 @Composable
-fun TradeOfferScreen(viewModel: TradeOfferViewModel, offerId: String, onBack: () -> Unit) {
+fun TradeOfferScreen(viewModel: TradeOfferViewModel, offerId: String, onBack: () -> Unit, onCounter: () -> Unit) {
     val state = viewModel.state
     val offer = state.offer
     LaunchedEffect(offerId) { viewModel.load(offerId) }
@@ -89,7 +90,7 @@ fun TradeOfferScreen(viewModel: TradeOfferViewModel, offerId: String, onBack: ()
                 state.failure?.let { item { Failure(it) } }
                 // Only an open offer can be answered: by its receiver, or withdrawn by its sender.
                 if (offer.status == TradeOffer.Status.PENDING) {
-                    item { Answers(incoming, enabled = !state.busy, onAsk = viewModel::ask) }
+                    item { Answers(incoming, enabled = !state.busy, onAsk = viewModel::ask, onCounter = onCounter) }
                 }
             }
         }
@@ -160,15 +161,22 @@ private fun Failure(failure: TradeFailure) {
     )
 }
 
-/** The buttons for an open offer: accept or decline one that came in, withdraw one the user sent. */
+/** The buttons for an open offer: accept, counter or decline one that came in, withdraw one the user sent. */
 @Composable
-private fun Answers(incoming: Boolean, enabled: Boolean, onAsk: (TradeAnswer) -> Unit) {
+private fun Answers(incoming: Boolean, enabled: Boolean, onAsk: (TradeAnswer) -> Unit, onCounter: () -> Unit) {
     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (incoming) {
             CardwiseButton(
                 text = stringResource(Res.string.trade_offer_accept),
                 onClick = { onAsk(TradeAnswer.Accept) },
                 modifier = Modifier.fillMaxWidth(),
+                enabled = enabled,
+            )
+            CardwiseButton(
+                text = stringResource(Res.string.trade_offer_counter),
+                onClick = onCounter,
+                modifier = Modifier.fillMaxWidth(),
+                variant = ButtonVariant.Soft,
                 enabled = enabled,
             )
             CardwiseButton(

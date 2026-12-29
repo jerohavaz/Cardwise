@@ -25,8 +25,10 @@ import cardwise.designsystem.components.BadgeTone
 import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseBadge
 import cardwise.designsystem.components.CardwiseButton
+import cardwise.designsystem.components.CardwiseIconButton
 import cardwise.designsystem.components.EmptyState
 import cardwise.designsystem.components.ErrorState
+import cardwise.designsystem.components.IconButtonVariant
 import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.PersonRow
 import cardwise.designsystem.components.ScreenHeader
@@ -38,6 +40,7 @@ import cardwise.format.formatDate
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.collection_retry
 import cardwise.shared.generated.resources.nav_trading
+import cardwise.shared.generated.resources.trade_builder_title
 import cardwise.shared.generated.resources.trading_done_empty_message
 import cardwise.shared.generated.resources.trading_done_empty_title
 import cardwise.shared.generated.resources.trading_empty_title
@@ -65,7 +68,7 @@ private const val ThumbnailsPerSide = 3
 
 /** The trading tab: the user's trade offers in the views "Incoming", "Sent" and "Done". */
 @Composable
-fun TradingScreen(viewModel: TradingViewModel, onOpenOffer: (String) -> Unit) {
+fun TradingScreen(viewModel: TradingViewModel, onOpenOffer: (String) -> Unit, onNewOffer: () -> Unit) {
     val state = viewModel.state
     LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -79,6 +82,14 @@ fun TradingScreen(viewModel: TradingViewModel, onOpenOffer: (String) -> Unit) {
                 eyebrow = stringResource(Res.string.trading_eyebrow),
                 title = stringResource(Res.string.nav_trading),
                 subtitle = stringResource(Res.string.trading_subtitle),
+                action = {
+                    CardwiseIconButton(
+                        icon = CardwiseIcon.Plus,
+                        onClick = onNewOffer,
+                        contentDescription = stringResource(Res.string.trade_builder_title),
+                        variant = IconButtonVariant.Soft,
+                    )
+                },
             )
         }
         item {

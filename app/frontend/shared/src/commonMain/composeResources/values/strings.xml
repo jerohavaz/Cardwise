@@ -231,6 +231,7 @@
     <string name="trade_offer_no_cards">Keine Karten</string>
     <string name="trade_offer_message">Nachricht</string>
     <string name="trade_offer_accept">Angebot annehmen</string>
+    <string name="trade_offer_counter">Gegenangebot machen</string>
     <string name="trade_offer_decline">Angebot ablehnen</string>
     <string name="trade_offer_withdraw">Angebot zurückziehen</string>
     <string name="trade_offer_accept_title">Angebot annehmen?</string>
@@ -242,6 +243,27 @@
     <string name="trade_offer_withdraw_confirm">Zurückziehen</string>
     <string name="trade_offer_cards_missing">Tausch nicht möglich: Einem von euch fehlen Karten aus diesem Angebot. Das Angebot bleibt offen.</string>
     <string name="trade_offer_action_failed">Das hat nicht geklappt. Bitte versuch es noch einmal.</string>
+    <string name="trade_builder_title">Neues Angebot</string>
+    <string name="trade_builder_counter_title">Gegenangebot</string>
+    <string name="trade_builder_error_title">Karten nicht geladen</string>
+    <string name="trade_builder_step">Schritt 1 von 2</string>
+    <string name="trade_builder_pick_title">Mit wem tauschst du?</string>
+    <string name="trade_builder_pick_subtitle">Wähle einen Freund, mit dem du Karten tauschen möchtest.</string>
+    <string name="trade_builder_no_friends_message">Füge zuerst Freunde hinzu, um mit ihnen zu tauschen.</string>
+    <string name="trade_builder_with">Tausch mit %1$s</string>
+    <string name="trade_builder_hint">Wähle Karten und Anzahl auf beiden Seiten.</string>
+    <string name="trade_builder_change">Ändern</string>
+    <string name="trade_builder_mine">Deine Karten (%1$d)</string>
+    <string name="trade_builder_theirs">Ihre Karten (%1$d)</string>
+    <string name="trade_builder_available">%1$d verfügbar</string>
+    <string name="trade_builder_continue">Weiter</string>
+    <string name="trade_builder_summary">Zusammenfassung</string>
+    <string name="trade_builder_message">Nachricht (optional)</string>
+    <string name="trade_builder_message_placeholder">Schreib deinem Freund etwas …</string>
+    <string name="trade_builder_send">Angebot senden</string>
+    <string name="trade_builder_send_counter">Gegenangebot senden</string>
+    <string name="trade_builder_cards_missing">Nicht möglich: Mindestens eine Karte ist nicht mehr in dieser Anzahl vorhanden.</string>
+    <string name="trade_builder_counter_refused">Nicht möglich: Eine Karte ist nicht mehr in dieser Anzahl vorhanden, oder das Angebot wurde inzwischen beantwortet.</string>
 
     <!-- Profil -->
     <string name="profile_eyebrow">Cardwise / Profil</string>
