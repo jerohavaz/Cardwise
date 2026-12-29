@@ -224,6 +224,24 @@
     <string name="trading_done_empty_title">Noch keine Tauschgeschäfte</string>
     <string name="trading_done_empty_message">Abgeschlossene Tausche erscheinen hier.</string>
     <string name="trading_error_title">Angebote nicht geladen</string>
+    <string name="trade_offer_title">Handelsangebot</string>
+    <string name="trade_offer_error_title">Angebot nicht geladen</string>
+    <string name="trade_offer_you_give">Du gibst</string>
+    <string name="trade_offer_you_get">Du bekommst</string>
+    <string name="trade_offer_no_cards">Keine Karten</string>
+    <string name="trade_offer_message">Nachricht</string>
+    <string name="trade_offer_accept">Angebot annehmen</string>
+    <string name="trade_offer_decline">Angebot ablehnen</string>
+    <string name="trade_offer_withdraw">Angebot zurückziehen</string>
+    <string name="trade_offer_accept_title">Angebot annehmen?</string>
+    <string name="trade_offer_accept_message">Die Karten wechseln sofort zwischen dir und %1$s. Das lässt sich nicht rückgängig machen.</string>
+    <string name="trade_offer_decline_title">Angebot ablehnen?</string>
+    <string name="trade_offer_decline_message">Das Angebot von %1$s wird abgelehnt.</string>
+    <string name="trade_offer_withdraw_title">Angebot zurückziehen?</string>
+    <string name="trade_offer_withdraw_message">%1$s kann das Angebot danach nicht mehr annehmen.</string>
+    <string name="trade_offer_withdraw_confirm">Zurückziehen</string>
+    <string name="trade_offer_cards_missing">Tausch nicht möglich: Einem von euch fehlen Karten aus diesem Angebot. Das Angebot bleibt offen.</string>
+    <string name="trade_offer_action_failed">Das hat nicht geklappt. Bitte versuch es noch einmal.</string>
 
     <!-- Profil -->
     <string name="profile_eyebrow">Cardwise / Profil</string>

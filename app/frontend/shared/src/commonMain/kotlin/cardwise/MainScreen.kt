@@ -52,6 +52,8 @@ import cardwise.pokedex.PokedexViewModel
 import cardwise.profile.ProfileScreen
 import cardwise.scan.ScanScreen
 import cardwise.scan.ScanViewModel
+import cardwise.trading.TradeOfferScreen
+import cardwise.trading.TradeOfferViewModel
 import cardwise.trading.TradingScreen
 import cardwise.trading.TradingViewModel
 import cardwise.designsystem.components.MainNavigationBar
@@ -77,6 +79,8 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     var detailsBack by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
     // Card details opened from the Pokédex; null shows the catalog.
     var pokedexCardId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Trade offer opened from the trading tab; null shows the offers.
+    var tradeOfferId by rememberSaveable { mutableStateOf<String?>(null) }
     // Collector profile opened from the friends tab; null shows the friends.
     var friendsUserId by rememberSaveable { mutableStateOf<String?>(null) }
     // Counts the taps on the bar. Each tap builds the page anew, so a tap on the open tab scrolls its list to the top.
@@ -84,7 +88,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
     // The long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
     val hidesBarOnScroll = when (tab) {
         MainTab.Pokedex -> pokedexCardId == null
-        MainTab.Trading -> false
+        MainTab.Trading -> tradeOfferId == null
         MainTab.Collection -> collectionPage == CollectionPage.Overview
         MainTab.Friends -> friendsUserId != null
         MainTab.Profile -> false
@@ -128,7 +132,20 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     }
                 }
                 MainTab.Trading -> key(barTaps) {
-                    TradingScreen(viewModel = viewModel(key = "trading-$username") { TradingViewModel(api) })
+                    PlatformBackHandler(enabled = tradeOfferId != null) { tradeOfferId = null }
+                    val offerId = tradeOfferId
+                    if (offerId == null) {
+                        TradingScreen(
+                            viewModel = viewModel(key = "trading-$username") { TradingViewModel(api) },
+                            onOpenOffer = { tradeOfferId = it },
+                        )
+                    } else {
+                        TradeOfferScreen(
+                            viewModel = viewModel(key = "trade-offer-$username") { TradeOfferViewModel(api) },
+                            offerId = offerId,
+                            onBack = { tradeOfferId = null },
+                        )
+                    }
                 }
                 // One view model per user, so a new sign-in never shows the previous user's cards.
                 MainTab.Collection -> key(barTaps) {
@@ -212,6 +229,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                     tab = it
                     pokedexCardId = null
                     collectionPage = CollectionPage.Overview
+                    tradeOfferId = null
                     friendsUserId = null
                     barTaps++
                 },
