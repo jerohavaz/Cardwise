@@ -14,6 +14,8 @@ type UserRepository interface {
 	GetOrCreateVerified(ctx context.Context, email string) (User, error)
 	ClaimUsername(ctx context.Context, userID uuid.UUID, username string) (User, error)
 	UpdateEmail(ctx context.Context, userID uuid.UUID, currentEmail, newEmail string) (User, error)
+	UpdateProfile(ctx context.Context, userID uuid.UUID, update ProfileUpdate) (User, error)
+	Stats(ctx context.Context, userID uuid.UUID) (UserStats, error)
 }
 
 type SessionRepository interface {

@@ -12,6 +12,8 @@ var (
 	ErrRateLimited            = errors.New("authentication rate limit exceeded")
 	ErrMailUnavailable        = errors.New("email delivery unavailable")
 	ErrUsernameAlreadyClaimed = errors.New("username already claimed")
+	ErrInvalidDisplayName     = errors.New("invalid display name")
+	ErrInvalidBio             = errors.New("invalid bio")
 )
 
 var (

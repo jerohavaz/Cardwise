@@ -24,6 +24,8 @@ func user(u db.User, err error) (service.User, error) {
 		ID:              u.ID,
 		Email:           u.Email,
 		Username:        u.Username,
+		DisplayName:     u.DisplayName,
+		Bio:             u.Bio,
 		IsActive:        u.IsActive,
 		EmailVerifiedAt: u.EmailVerifiedAt,
 		CreatedAt:       u.CreatedAt,
@@ -88,6 +90,42 @@ func (r *UserRepository) UpdateEmail(
 		return service.User{}, service.ErrEmailTaken
 	}
 	return user(u, err)
+}
+
+func (r *UserRepository) UpdateProfile(
+	ctx context.Context,
+	userID uuid.UUID,
+	update service.ProfileUpdate,
+) (service.User, error) {
+	if err := r.requireTx(); err != nil {
+		return service.User{}, err
+	}
+	return user(r.q.UpdateUserProfile(ctx, db.UpdateUserProfileParams{
+		ID:             userID,
+		SetDisplayName: update.DisplayName != nil,
+		DisplayName:    emptyToNil(update.DisplayName),
+		SetBio:         update.Bio != nil,
+		Bio:            emptyToNil(update.Bio),
+	}))
+}
+
+func (r *UserRepository) Stats(ctx context.Context, userID uuid.UUID) (service.UserStats, error) {
+	row, err := r.q.GetUserStats(ctx, userID)
+	if err != nil {
+		return service.UserStats{}, err
+	}
+	return service.UserStats{
+		TotalCards:  row.TotalCards,
+		UniqueCards: row.UniqueCards,
+		Friends:     row.Friends,
+	}, nil
+}
+
+func emptyToNil(value *string) *string {
+	if value == nil || *value == "" {
+		return nil
+	}
+	return value
 }
 
 var _ service.UserRepository = (*UserRepository)(nil)

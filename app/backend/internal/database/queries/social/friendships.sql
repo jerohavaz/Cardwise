@@ -106,6 +106,8 @@ WHERE status = 'accepted'
 SELECT
     u.id,
     u.username,
+    u.display_name,
+    u.bio,
     (
         SELECT COALESCE(SUM(e.quantity), 0)
         FROM inventory_entries e

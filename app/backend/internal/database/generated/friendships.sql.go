@@ -91,6 +91,8 @@ const getProfile = `-- name: GetProfile :one
 SELECT
     u.id,
     u.username,
+    u.display_name,
+    u.bio,
     (
         SELECT COALESCE(SUM(e.quantity), 0)
         FROM inventory_entries e
@@ -121,6 +123,8 @@ type GetProfileParams struct {
 type GetProfileRow struct {
 	ID                 uuid.UUID
 	Username           *string
+	DisplayName        *string
+	Bio                *string
 	TotalCards         int64
 	UniqueCards        int64
 	FriendshipID       *uuid.UUID
@@ -134,6 +138,8 @@ func (q *Queries) GetProfile(ctx context.Context, arg GetProfileParams) (GetProf
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
+		&i.DisplayName,
+		&i.Bio,
 		&i.TotalCards,
 		&i.UniqueCards,
 		&i.FriendshipID,

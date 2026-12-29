@@ -82,6 +82,8 @@ type FriendRequests struct {
 type Profile struct {
 	ID          string  `json:"id" format:"uuid" doc:"User UUID"`
 	Username    string  `json:"username"`
+	DisplayName *string `json:"displayName" nullable:"true"`
+	Bio         *string `json:"bio" nullable:"true"`
 	TotalCards  int64   `json:"totalCards" minimum:"0" doc:"Sum of owned quantities"`
 	UniqueCards int64   `json:"uniqueCards" minimum:"0" doc:"Number of owned card variants"`
 	Friendship  string  `json:"friendship" enum:"none,request_sent,request_received,friends"`
@@ -341,6 +343,8 @@ func (s *Service) Profile(ctx context.Context, viewerID, userID uuid.UUID) (Prof
 	profile := Profile{
 		ID:          row.ID.String(),
 		Username:    deref(row.Username),
+		DisplayName: row.DisplayName,
+		Bio:         row.Bio,
 		TotalCards:  row.TotalCards,
 		UniqueCards: row.UniqueCards,
 		Friendship:  friendship(viewerID, row.FriendshipSenderID, row.FriendshipStatus),
