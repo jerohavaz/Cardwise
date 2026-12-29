@@ -20,7 +20,7 @@ SET
 WHERE id = $2::uuid
   AND is_active
   AND username IS NULL
-RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at
+RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
 `
 
 type ClaimUsernameParams struct {
@@ -44,12 +44,14 @@ func (q *Queries) ClaimUsername(ctx context.Context, arg ClaimUsernameParams) (U
 		&i.EmailVerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DisplayName,
+		&i.Bio,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
 FROM users
 WHERE lower(email) = lower($1::text)
 `
@@ -66,13 +68,15 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.EmailVerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DisplayName,
+		&i.Bio,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
 
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
 FROM users
 WHERE id = $1::uuid
 `
@@ -91,7 +95,48 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.EmailVerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DisplayName,
+		&i.Bio,
 	)
+	return i, err
+}
+
+const getUserStats = `-- name: GetUserStats :one
+SELECT
+    (
+        SELECT COALESCE(SUM(e.quantity), 0)
+        FROM inventory_entries e
+        WHERE e.user_id = $1::uuid
+    )::bigint AS total_cards,
+    (
+        SELECT COUNT(*)
+        FROM inventory_entries e
+        WHERE e.user_id = $1::uuid
+    )::bigint AS unique_cards,
+    (
+        SELECT COUNT(*)
+        FROM friendships f
+        JOIN users u
+            ON u.id = CASE
+                WHEN f.sender_id = $1::uuid THEN f.receiver_id
+                ELSE f.sender_id
+            END
+        WHERE f.status = 'accepted'
+          AND (f.sender_id = $1::uuid OR f.receiver_id = $1::uuid)
+          AND u.is_active
+    )::bigint AS friends
+`
+
+type GetUserStatsRow struct {
+	TotalCards  int64
+	UniqueCards int64
+	Friends     int64
+}
+
+func (q *Queries) GetUserStats(ctx context.Context, id uuid.UUID) (GetUserStatsRow, error) {
+	row := q.db.QueryRow(ctx, getUserStats, id)
+	var i GetUserStatsRow
+	err := row.Scan(&i.TotalCards, &i.UniqueCards, &i.Friends)
 	return i, err
 }
 
@@ -120,7 +165,7 @@ func (q *Queries) InsertVerifiedUser(ctx context.Context, email string) error {
 }
 
 const lockUserByEmail = `-- name: LockUserByEmail :one
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
 FROM users
 WHERE lower(email) = lower($1::text)
 FOR UPDATE
@@ -139,13 +184,15 @@ func (q *Queries) LockUserByEmail(ctx context.Context, email string) (User, erro
 		&i.EmailVerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DisplayName,
+		&i.Bio,
 	)
 	return i, err
 }
 
 const lockUserByID = `-- name: LockUserByID :one
 
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
 FROM users
 WHERE id = $1::uuid
 FOR UPDATE
@@ -166,6 +213,8 @@ func (q *Queries) LockUserByID(ctx context.Context, id uuid.UUID) (User, error) 
 		&i.EmailVerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DisplayName,
+		&i.Bio,
 	)
 	return i, err
 }
@@ -180,7 +229,7 @@ SET
 WHERE id = $2::uuid
   AND is_active
   AND lower(email) = lower($3::text)
-RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at
+RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
 `
 
 type UpdateUserEmailParams struct {
@@ -206,6 +255,56 @@ func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams
 		&i.EmailVerifiedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.DisplayName,
+		&i.Bio,
+	)
+	return i, err
+}
+
+const updateUserProfile = `-- name: UpdateUserProfile :one
+UPDATE users
+SET
+    display_name = CASE
+        WHEN $1::boolean THEN $2::text
+        ELSE display_name
+    END,
+    bio = CASE
+        WHEN $3::boolean THEN $4::text
+        ELSE bio
+    END,
+    updated_at = NOW()
+WHERE id = $5::uuid
+  AND is_active
+RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
+`
+
+type UpdateUserProfileParams struct {
+	SetDisplayName bool
+	DisplayName    *string
+	SetBio         bool
+	Bio            *string
+	ID             uuid.UUID
+}
+
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserProfile,
+		arg.SetDisplayName,
+		arg.DisplayName,
+		arg.SetBio,
+		arg.Bio,
+		arg.ID,
+	)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.IsActive,
+		&i.EmailVerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DisplayName,
+		&i.Bio,
 	)
 	return i, err
 }

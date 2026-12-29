@@ -88,3 +88,45 @@ WHERE id = sqlc.arg(id)::uuid
   AND is_active
   AND lower(email) = lower(sqlc.arg(current_email)::text)
 RETURNING *;
+
+
+-- name: UpdateUserProfile :one
+UPDATE users
+SET
+    display_name = CASE
+        WHEN sqlc.arg(set_display_name)::boolean THEN sqlc.narg(display_name)::text
+        ELSE display_name
+    END,
+    bio = CASE
+        WHEN sqlc.arg(set_bio)::boolean THEN sqlc.narg(bio)::text
+        ELSE bio
+    END,
+    updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid
+  AND is_active
+RETURNING *;
+
+-- name: GetUserStats :one
+SELECT
+    (
+        SELECT COALESCE(SUM(e.quantity), 0)
+        FROM inventory_entries e
+        WHERE e.user_id = sqlc.arg(id)::uuid
+    )::bigint AS total_cards,
+    (
+        SELECT COUNT(*)
+        FROM inventory_entries e
+        WHERE e.user_id = sqlc.arg(id)::uuid
+    )::bigint AS unique_cards,
+    (
+        SELECT COUNT(*)
+        FROM friendships f
+        JOIN users u
+            ON u.id = CASE
+                WHEN f.sender_id = sqlc.arg(id)::uuid THEN f.receiver_id
+                ELSE f.sender_id
+            END
+        WHERE f.status = 'accepted'
+          AND (f.sender_id = sqlc.arg(id)::uuid OR f.receiver_id = sqlc.arg(id)::uuid)
+          AND u.is_active
+    )::bigint AS friends;

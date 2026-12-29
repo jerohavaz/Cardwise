@@ -52,4 +52,6 @@ type User struct {
 	EmailVerifiedAt time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	DisplayName     *string
+	Bio             *string
 }
