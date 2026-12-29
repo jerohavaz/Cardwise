@@ -28,6 +28,9 @@ import cardwise.api.generated.models.RefreshInputBody
 import cardwise.api.generated.models.SearchResult
 import cardwise.api.generated.models.SendInputBody
 import cardwise.api.generated.models.Summary
+import cardwise.api.generated.models.CounterInputBody
+import cardwise.api.generated.models.CreateInputBody
+import cardwise.api.generated.models.TradeItemInput
 import cardwise.api.generated.models.TradeOffer
 import cardwise.api.generated.models.TradeOfferSummary
 import cardwise.api.generated.models.VerifyInputBody
@@ -217,6 +220,17 @@ class Api(baseUrl: String, private val store: TokenStore) {
     /** Withdraws an offer the user sent. Returns the offer as it is afterwards. */
     suspend fun cancelTrade(id: String): TradeOffer =
         trades.cancelTradeOffer(id).body()
+
+    /** Sends a new trade offer to a friend: the user gives [give] and gets [get]. Returns the new offer. */
+    suspend fun createTrade(receiverId: String, give: List<TradeItemInput>, get: List<TradeItemInput>, message: String?): TradeOffer =
+        trades.createTradeOffer(CreateInputBody(receiverId = receiverId, give = give, `get` = get, message = message)).body()
+
+    /**
+     * Answers an offer sent to the user with a new offer to its sender: the user gives [give] and gets [get].
+     * The answered offer is closed. Returns the new offer.
+     */
+    suspend fun counterTrade(id: String, give: List<TradeItemInput>, get: List<TradeItemInput>, message: String?): TradeOffer =
+        trades.counterTradeOffer(id, CounterInputBody(give = give, `get` = get, message = message)).body()
 
     /** Makes the client load the tokens from the store again. */
     private fun resetTokens() {
