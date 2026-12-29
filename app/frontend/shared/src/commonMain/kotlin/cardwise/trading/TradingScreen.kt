@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import cardwise.api.generated.apis.TradesApi.BoxListTradeOffers
+import cardwise.api.generated.models.TradeOffer
 import cardwise.api.generated.models.TradeOfferSummary
 import cardwise.api.generated.models.TradeThumbnail
 import cardwise.card.CardThumbnail
@@ -64,7 +65,7 @@ private const val ThumbnailsPerSide = 3
 
 /** The trading tab: the user's trade offers in the views "Incoming", "Sent" and "Done". */
 @Composable
-fun TradingScreen(viewModel: TradingViewModel) {
+fun TradingScreen(viewModel: TradingViewModel, onOpenOffer: (String) -> Unit) {
     val state = viewModel.state
     LaunchedEffect(Unit) { viewModel.refresh() }
 
@@ -98,7 +99,7 @@ fun TradingScreen(viewModel: TradingViewModel) {
             }
             state.isLoading && state.offers.isEmpty() -> Unit
             state.offers.isEmpty() -> item { NoOffers(state.box) }
-            else -> items(state.offers, key = { it.id }) { offer -> OfferCard(offer) }
+            else -> items(state.offers, key = { it.id }) { offer -> OfferCard(offer, onClick = { onOpenOffer(offer.id) }) }
         }
         // Loads the next page once the end of the list comes into view.
         if (state.offers.isNotEmpty() && !state.endReached && !state.loadFailed) {
@@ -120,18 +121,21 @@ fun TradingScreen(viewModel: TradingViewModel) {
     }
 }
 
-/** One offer: the other user, the date, the status and the cards of both sides. */
+/** One offer: the other user, the date, the status and the cards of both sides. A tap opens it. */
 @Composable
-private fun OfferCard(offer: TradeOfferSummary) {
-    val waitsForUser = offer.status == TradeOfferSummary.Status.PENDING && offer.direction == TradeOfferSummary.Direction.INCOMING
+private fun OfferCard(offer: TradeOfferSummary, onClick: () -> Unit) {
+    val incoming = offer.direction == TradeOfferSummary.Direction.INCOMING
+    val waitsForUser = offer.status == TradeOfferSummary.Status.PENDING && incoming
     PersonRow(
+        onClick = onClick,
         name = offer.user.username,
         subtitle = stringResource(
             if (waitsForUser) Res.string.trading_offer_incoming else Res.string.trading_offer_other,
             formatDate(offer.createdAt),
         ),
         avatar = { UserAvatar(offer.user.username) },
-        trailing = { StatusBadge(offer) },
+        // The list and the single offer each come with their own status type; both hold the same values.
+        trailing = { TradeStatusBadge(TradeOffer.Status.valueOf(offer.status.name), incoming) },
         details = {
             Row(
                 modifier = Modifier.padding(top = 12.dp),
@@ -164,19 +168,20 @@ private fun Thumbnails(cards: List<TradeThumbnail>) {
     }
 }
 
+/** The status of an offer; an open one shows whether it waits for the user ([incoming]) or for the other side. */
 @Composable
-private fun StatusBadge(offer: TradeOfferSummary) {
-    val (text, tone) = when (offer.status) {
-        TradeOfferSummary.Status.PENDING ->
-            if (offer.direction == TradeOfferSummary.Direction.INCOMING) {
+internal fun TradeStatusBadge(status: TradeOffer.Status, incoming: Boolean) {
+    val (text, tone) = when (status) {
+        TradeOffer.Status.PENDING ->
+            if (incoming) {
                 Res.string.trading_status_incoming to BadgeTone.Warning
             } else {
                 Res.string.trading_status_sent to BadgeTone.Neutral
             }
-        TradeOfferSummary.Status.ACCEPTED -> Res.string.trading_status_accepted to BadgeTone.Success
-        TradeOfferSummary.Status.DECLINED -> Res.string.trading_status_declined to BadgeTone.Danger
-        TradeOfferSummary.Status.CANCELLED -> Res.string.trading_status_cancelled to BadgeTone.Neutral
-        TradeOfferSummary.Status.COUNTERED -> Res.string.trading_status_countered to BadgeTone.Blue
+        TradeOffer.Status.ACCEPTED -> Res.string.trading_status_accepted to BadgeTone.Success
+        TradeOffer.Status.DECLINED -> Res.string.trading_status_declined to BadgeTone.Danger
+        TradeOffer.Status.CANCELLED -> Res.string.trading_status_cancelled to BadgeTone.Neutral
+        TradeOffer.Status.COUNTERED -> Res.string.trading_status_countered to BadgeTone.Blue
     }
     CardwiseBadge(stringResource(text), tone = tone)
 }
