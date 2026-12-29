@@ -6,6 +6,7 @@ import (
 
 	"cardwise/backend/internal/api/middleware"
 	identity "cardwise/backend/internal/identity/service"
+	"cardwise/backend/internal/shared/avatar"
 
 	"github.com/danielgtaylor/huma/v2"
 	"go.uber.org/zap"
@@ -17,6 +18,7 @@ type getMeOutputBody struct {
 	Username           *string `json:"username" nullable:"true"`
 	DisplayName        *string `json:"display_name" nullable:"true"`
 	Bio                *string `json:"bio" nullable:"true"`
+	AvatarURL          *string `json:"avatar_url" nullable:"true" doc:"Relative URL of the profile picture; null if there is none"`
 	TotalCards         int64   `json:"total_cards" minimum:"0" doc:"Sum of owned quantities"`
 	UniqueCards        int64   `json:"unique_cards" minimum:"0" doc:"Number of owned card variants"`
 	FriendCount        int64   `json:"friend_count" minimum:"0"`
@@ -138,6 +140,7 @@ func meOutput(
 		Username:           user.Username,
 		DisplayName:        user.DisplayName,
 		Bio:                user.Bio,
+		AvatarURL:          avatar.URL(user.ID, user.AvatarKey),
 		TotalCards:         stats.TotalCards,
 		UniqueCards:        stats.UniqueCards,
 		FriendCount:        stats.Friends,

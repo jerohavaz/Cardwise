@@ -33,6 +33,7 @@ type User struct {
 	Username        *string
 	DisplayName     *string
 	Bio             *string
+	AvatarKey       *string
 	IsActive        bool
 	EmailVerifiedAt time.Time
 	CreatedAt       time.Time

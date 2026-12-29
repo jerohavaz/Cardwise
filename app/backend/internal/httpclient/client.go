@@ -65,6 +65,16 @@ func (c *Client) GetStream(ctx context.Context, endpoint string) (*http.Response
 	return c.do(ctx, http.MethodGet, endpoint, "", nil)
 }
 
+func (c *Client) Delete(ctx context.Context, endpoint string) error {
+	res, err := c.do(ctx, http.MethodDelete, endpoint, "", nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = res.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(res.Body, 4096))
+	return nil
+}
+
 func (c *Client) do(
 	ctx context.Context,
 	method, endpoint, contentType string,

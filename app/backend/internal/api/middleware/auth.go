@@ -103,6 +103,15 @@ func isPublic(r *http.Request) bool {
 			}
 		}
 
+		if strings.HasPrefix(path, "/v1/users/") {
+			parts := strings.Split(strings.TrimPrefix(path, "/v1/users/"), "/")
+			if len(parts) == 3 && parts[1] == "avatar" && parts[2] != "" {
+				if _, err := uuid.Parse(parts[0]); err == nil {
+					return true
+				}
+			}
+		}
+
 		const prefix = "/v1/catalog/cards/"
 
 		if strings.HasPrefix(path, prefix) {

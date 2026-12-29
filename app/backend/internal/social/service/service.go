@@ -9,6 +9,7 @@ import (
 	"cardwise/backend/internal/database"
 	db "cardwise/backend/internal/database/generated"
 	inventory "cardwise/backend/internal/inventory/service"
+	"cardwise/backend/internal/shared/avatar"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -84,6 +85,7 @@ type Profile struct {
 	Username    string  `json:"username"`
 	DisplayName *string `json:"displayName" nullable:"true"`
 	Bio         *string `json:"bio" nullable:"true"`
+	AvatarURL   *string `json:"avatarUrl" nullable:"true" doc:"Relative URL of the profile picture; null if there is none"`
 	TotalCards  int64   `json:"totalCards" minimum:"0" doc:"Sum of owned quantities"`
 	UniqueCards int64   `json:"uniqueCards" minimum:"0" doc:"Number of owned card variants"`
 	Friendship  string  `json:"friendship" enum:"none,request_sent,request_received,friends"`
@@ -345,6 +347,7 @@ func (s *Service) Profile(ctx context.Context, viewerID, userID uuid.UUID) (Prof
 		Username:    deref(row.Username),
 		DisplayName: row.DisplayName,
 		Bio:         row.Bio,
+		AvatarURL:   avatar.URL(row.ID, row.AvatarObjectKey),
 		TotalCards:  row.TotalCards,
 		UniqueCards: row.UniqueCards,
 		Friendship:  friendship(viewerID, row.FriendshipSenderID, row.FriendshipStatus),

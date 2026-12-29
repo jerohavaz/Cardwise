@@ -113,6 +113,7 @@ type fixture struct {
 	store  *identitystore.Store
 	svc    *identity.Service
 	mail   *captureMailer
+	files  *memoryStorage
 	signer *controllableSigner
 	cfg    identity.Config
 	router http.Handler
@@ -147,8 +148,9 @@ func setup(t *testing.T) *fixture {
 	store := identitystore.NewStore(pool)
 	mail := &captureMailer{}
 	controlled := &controllableSigner{Signer: signer}
+	files := newMemoryStorage()
 	logger := zap.NewNop()
-	svc, err := identity.New(store.Repositories(), store, mail, controlled, cfg, logger)
+	svc, err := identity.New(store.Repositories(), store, mail, controlled, files, cfg, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +162,7 @@ func setup(t *testing.T) *fixture {
 		store:  store,
 		svc:    svc,
 		mail:   mail,
+		files:  files,
 		signer: controlled,
 		cfg:    cfg,
 		router: api.Router(
