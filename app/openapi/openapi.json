@@ -996,11 +996,36 @@
             "readOnly": true,
             "type": "string"
           },
+          "bio": {
+            "nullable": true,
+            "type": "string"
+          },
+          "display_name": {
+            "nullable": true,
+            "type": "string"
+          },
           "email": {
             "type": "string"
           },
+          "friend_count": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "onboarding_required": {
             "type": "boolean"
+          },
+          "total_cards": {
+            "description": "Sum of owned quantities",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unique_cards": {
+            "description": "Number of owned card variants",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
           },
           "user_id": {
             "type": "string"
@@ -1014,6 +1039,11 @@
           "user_id",
           "email",
           "username",
+          "display_name",
+          "bio",
+          "total_cards",
+          "unique_cards",
+          "friend_count",
           "onboarding_required"
         ],
         "type": "object"
@@ -1160,6 +1190,14 @@
             "readOnly": true,
             "type": "string"
           },
+          "bio": {
+            "nullable": true,
+            "type": "string"
+          },
+          "displayName": {
+            "nullable": true,
+            "type": "string"
+          },
           "friendship": {
             "enum": [
               "none",
@@ -1199,6 +1237,8 @@
         "required": [
           "id",
           "username",
+          "displayName",
+          "bio",
           "totalCards",
           "uniqueCards",
           "friendship",
@@ -1670,6 +1710,27 @@
           "id",
           "username"
         ],
+        "type": "object"
+      },
+      "UpdateMeInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "example": "https://example.com/schemas/UpdateMeInputBody.json",
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "bio": {
+            "description": "Up to 180 characters after trimming; empty removes it, omitted or null keeps it",
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Up to 40 characters after trimming; empty removes it, omitted or null keeps it",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "UserSummary": {
@@ -4738,6 +4799,130 @@
           }
         ],
         "summary": "Get current user",
+        "tags": [
+          "Users"
+        ]
+      },
+      "patch": {
+        "operationId": "update-me",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMeInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMeOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "408": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Request Timeout"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          },
+          "504": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Gateway Timeout"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Update display name and bio",
         "tags": [
           "Users"
         ]

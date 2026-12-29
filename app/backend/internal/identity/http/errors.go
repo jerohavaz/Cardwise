@@ -17,6 +17,10 @@ func publicError(err error, logger *zap.Logger) error {
 		return huma.Error400BadRequest("invalid email")
 	case errors.Is(err, identity.ErrInvalidUsername):
 		return huma.Error400BadRequest("invalid username")
+	case errors.Is(err, identity.ErrInvalidDisplayName):
+		return huma.Error400BadRequest("display name must have at most 40 characters on one line")
+	case errors.Is(err, identity.ErrInvalidBio):
+		return huma.Error400BadRequest("bio must have at most 180 characters")
 	case errors.Is(err, identity.ErrInvalidID):
 		return huma.Error400BadRequest("invalid ID")
 	case errors.Is(err, identity.ErrInvalidChallenge), errors.Is(err, identity.ErrInvalidSession):
