@@ -192,6 +192,18 @@ fun CardQuantityRow(
     modifier: Modifier = Modifier,
     artwork: @Composable () -> Unit = { CardArtwork(Modifier.width(56.dp), cornerRadius = 4.dp) },
 ) {
+    CardRow(name, meta, modifier, artwork) { CardwiseBadge("$quantity×") }
+}
+
+/** Row for a card: small card, name, a line below it and [trailing] on the right. */
+@Composable
+fun CardRow(
+    name: String,
+    meta: String,
+    modifier: Modifier = Modifier,
+    artwork: @Composable () -> Unit = { CardArtwork(Modifier.width(56.dp), cornerRadius = 4.dp) },
+    trailing: @Composable () -> Unit,
+) {
     val colors = CardwiseTheme.colors
     val shape = CardwiseTheme.shapes.xl
     Row(
@@ -208,7 +220,7 @@ fun CardQuantityRow(
             Text(name, style = CardwiseTheme.typography.labelStrong, color = colors.text)
             Text(meta, style = CardwiseTheme.typography.caption, color = colors.muted, modifier = Modifier.padding(top = 4.dp))
         }
-        CardwiseBadge("$quantity×")
+        trailing()
     }
 }
 
