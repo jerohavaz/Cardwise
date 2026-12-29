@@ -31,6 +31,8 @@ type User struct {
 	ID              uuid.UUID
 	Email           string
 	Username        *string
+	DisplayName     *string
+	Bio             *string
 	IsActive        bool
 	EmailVerifiedAt time.Time
 	CreatedAt       time.Time
@@ -38,6 +40,17 @@ type User struct {
 }
 
 func (u User) RequiresOnboarding() bool { return u.Username == nil }
+
+type UserStats struct {
+	TotalCards  int64
+	UniqueCards int64
+	Friends     int64
+}
+
+type ProfileUpdate struct {
+	DisplayName *string
+	Bio         *string
+}
 
 type ChallengePurpose string
 
