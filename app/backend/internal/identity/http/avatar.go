@@ -16,7 +16,10 @@ import (
 	"go.uber.org/zap"
 )
 
-const avatarTimeout = 30 * time.Second
+const (
+	avatarTimeout       = 30 * time.Second
+	avatarUploadTimeout = 30 * time.Second
+)
 
 type uploadAvatarInput struct {
 	RawBody []byte `contentType:"image/jpeg"`
@@ -24,18 +27,20 @@ type uploadAvatarInput struct {
 
 func registerAvatar(h huma.API, r chi.Router, svc *identity.Service, logger *zap.Logger) {
 	huma.Register(h, middleware.RequireAuth(huma.Operation{
-		OperationID:   "upload-avatar",
-		Method:        http.MethodPut,
-		Path:          "/v1/users/me/avatar",
-		Summary:       "Upload or replace the profile picture",
-		Description:   "Send the JPEG or PNG file as the request body, at most 2 MB.",
-		Tags:          []string{"Users"},
-		DefaultStatus: 200,
-		MaxBodyBytes:  identity.MaxAvatarBytes + 1,
+		OperationID:     "upload-avatar",
+		Method:          http.MethodPut,
+		Path:            "/v1/users/me/avatar",
+		Summary:         "Upload or replace the profile picture",
+		Description:     "Send the JPEG or PNG file as the request body, at most 2 MB.",
+		Tags:            []string{"Users"},
+		DefaultStatus:   200,
+		MaxBodyBytes:    identity.MaxAvatarBytes + 1,
+		BodyReadTimeout: avatarUploadTimeout,
 		RequestBody: &huma.RequestBody{
 			Required: true,
 			Content: map[string]*huma.MediaType{
-				"image/png": {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+				"image/jpeg": {Schema: &huma.Schema{Type: "string", Format: "binary"}},
+				"image/png":  {Schema: &huma.Schema{Type: "string", Format: "binary"}},
 			},
 		},
 		Errors: []int{400, 401, 403, 404, 408, 413, 415, 500, 503, 504},
