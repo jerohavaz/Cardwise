@@ -7,6 +7,7 @@ import kotlin.test.assertEquals
 class ProfileTest {
 
     private fun me(displayName: String?) = GetMeOutputBody(
+        avatarUrl = null,
         bio = null,
         displayName = displayName,
         email = "alex@cardwise.app",
