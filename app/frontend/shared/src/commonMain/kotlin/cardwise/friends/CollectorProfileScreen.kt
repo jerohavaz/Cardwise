@@ -68,7 +68,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Another collector's profile: card counts, the friendship and, for a friend, the collection. */
 @Composable
-fun CollectorProfileScreen(viewModel: CollectorProfileViewModel, userId: String, onBack: () -> Unit) {
+fun CollectorProfileScreen(viewModel: CollectorProfileViewModel, userId: String, onBack: () -> Unit, onOffer: () -> Unit) {
     val state = viewModel.state
     val profile = state.profile
     LaunchedEffect(userId) { viewModel.load(userId) }
@@ -97,7 +97,7 @@ fun CollectorProfileScreen(viewModel: CollectorProfileViewModel, userId: String,
             profile != null -> {
                 item { ProfileHeader(profile) }
                 item { ProfileStats(profile) }
-                item { FriendshipActions(profile, state.busy, viewModel) }
+                item { FriendshipActions(profile, state.busy, viewModel, onOffer) }
                 if (profile.friendship == Profile.Friendship.FRIENDS) {
                     collection(profile, state, viewModel)
                 } else {
@@ -166,15 +166,14 @@ private fun ProfileStats(profile: Profile) {
 
 /** The buttons the friendship allows. */
 @Composable
-private fun FriendshipActions(profile: Profile, busy: Boolean, viewModel: CollectorProfileViewModel) {
+private fun FriendshipActions(profile: Profile, busy: Boolean, viewModel: CollectorProfileViewModel, onOffer: () -> Unit) {
     when (profile.friendship) {
         Profile.Friendship.FRIENDS -> Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            // Trading comes later; until then the button only shows where it will be.
+            // Opens the offer builder with this friend.
             CardwiseButton(
                 text = stringResource(Res.string.collector_offer),
-                onClick = {},
+                onClick = onOffer,
                 icon = CardwiseIcon.Trade,
-                enabled = false,
                 modifier = Modifier.weight(2f),
             )
             // Shows the friendship; a tap offers to end it.
