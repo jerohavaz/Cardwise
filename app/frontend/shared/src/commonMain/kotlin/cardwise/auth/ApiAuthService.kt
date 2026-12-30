@@ -50,6 +50,8 @@ class ApiAuthService(private val api: Api, private val store: TokenStore) : Auth
 
     override suspend fun logout() = call { api.logout() }
 
+    override suspend fun logoutAll() = call { api.logoutAll() }
+
     /**
      * Runs a backend call and converts its failure into an [AuthException].
      * [errors] says what a status code means for this call.

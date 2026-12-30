@@ -93,6 +93,13 @@ class Api(baseUrl: String, private val store: TokenStore) {
         }
     }
 
+    /** Ends the user's sessions on all devices, then deletes the local tokens. If the backend does not confirm it, the user stays signed in. */
+    suspend fun logoutAll() {
+        sessions.logoutAll()
+        store.clear()
+        resetTokens()
+    }
+
     /** Returns one page of the user's collection entries: at most [limit] (backend maximum 100) from [offset] on. */
     suspend fun listCollection(query: String, type: String?, rarity: String?, offset: Int, limit: Int): List<EntryBody> =
         collection.listCollection(q = query.ifBlank { null }, limit = limit, type = type, rarity = rarity, offset = offset)
