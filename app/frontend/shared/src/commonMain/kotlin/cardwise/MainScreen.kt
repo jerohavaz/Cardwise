@@ -50,6 +50,7 @@ import cardwise.manual.ManualAddViewModel
 import cardwise.pokedex.PokedexScreen
 import cardwise.pokedex.PokedexViewModel
 import cardwise.profile.ProfileScreen
+import cardwise.profile.ProfileViewModel
 import cardwise.scan.ScanScreen
 import cardwise.scan.ScanViewModel
 import cardwise.trading.TradeBuilderScreen
@@ -70,7 +71,13 @@ private enum class CollectionPage { Overview, Scan, ManualAdd, Details }
 
 /** The app after sign-in: the selected tab with the navigation bar floating above it. */
 @Composable
-fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) {
+fun MainScreen(
+    api: Api,
+    username: String,
+    logoutFailed: Boolean,
+    onLogout: () -> Unit,
+    onLogoutEverywhere: () -> Unit,
+) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Pokedex) }
     // Scanner, manual add and card details open on top of the collection tab.
     var collectionPage by rememberSaveable { mutableStateOf(CollectionPage.Overview) }
@@ -97,7 +104,7 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
         MainTab.Trading -> true
         MainTab.Collection -> collectionPage == CollectionPage.Overview
         MainTab.Friends -> friendsUserId != null
-        MainTab.Profile -> false
+        MainTab.Profile -> true
     }
     val density = LocalDensity.current
     val barScroll = remember(density) {
@@ -245,7 +252,12 @@ fun MainScreen(api: Api, username: String, email: String, onLogout: () -> Unit) 
                         )
                     }
                 }
-                MainTab.Profile -> ProfileScreen(username, email, onLogout)
+                MainTab.Profile -> ProfileScreen(
+                    viewModel = viewModel(key = "profile-$username") { ProfileViewModel(api) },
+                    logoutFailed = logoutFailed,
+                    onLogout = onLogout,
+                    onLogoutEverywhere = onLogoutEverywhere,
+                )
             }
         }
         AnimatedVisibility(

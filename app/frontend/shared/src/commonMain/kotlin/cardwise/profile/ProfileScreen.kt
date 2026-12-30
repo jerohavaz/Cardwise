@@ -1,13 +1,18 @@
 package cardwise.profile
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,65 +20,150 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cardwise.api.generated.models.GetMeOutputBody
 import cardwise.designsystem.components.Avatar
 import cardwise.designsystem.components.AvatarGradients
+import cardwise.designsystem.components.BadgeTone
+import cardwise.designsystem.components.BottomSheet
 import cardwise.designsystem.components.ButtonVariant
+import cardwise.designsystem.components.CardwiseBadge
 import cardwise.designsystem.components.CardwiseButton
-import cardwise.designsystem.components.ConfirmSheet
+import cardwise.designsystem.components.ErrorState
 import cardwise.designsystem.components.NavBarSpace
 import cardwise.designsystem.components.ScreenHeader
+import cardwise.designsystem.components.StatCard
+import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.action_logout
+import cardwise.shared.generated.resources.collection_stat_unique
+import cardwise.shared.generated.resources.collector_error_title
+import cardwise.shared.generated.resources.collector_stat_cards
+import cardwise.shared.generated.resources.nav_friends
 import cardwise.shared.generated.resources.nav_profile
 import cardwise.shared.generated.resources.profile_eyebrow
+import cardwise.shared.generated.resources.profile_logout_everywhere
+import cardwise.shared.generated.resources.profile_logout_everywhere_failed
 import cardwise.shared.generated.resources.profile_logout_message
 import cardwise.shared.generated.resources.profile_logout_title
 import cardwise.shared.generated.resources.profile_username
 import org.jetbrains.compose.resources.stringResource
 
-/** The profile tab: who is signed in, and signing out after a confirmation. */
+/**
+ * The profile tab: who is signed in, their numbers, and signing out on this device or on all devices.
+ *
+ * @param logoutFailed signing out on all devices did not work, so the user is still signed in
+ */
 @Composable
-fun ProfileScreen(username: String, email: String, onLogout: () -> Unit) {
-    val colors = CardwiseTheme.colors
+fun ProfileScreen(
+    viewModel: ProfileViewModel,
+    logoutFailed: Boolean,
+    onLogout: () -> Unit,
+    onLogoutEverywhere: () -> Unit,
+) {
+    val state = viewModel.state
+    val me = state.me
     var confirmLogout by remember { mutableStateOf(false) }
+    // Every visit loads anew, so the numbers follow what happened in the other tabs.
+    LaunchedEffect(Unit) { viewModel.load() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = NavBarSpace)) {
         ScreenHeader(
             eyebrow = stringResource(Res.string.profile_eyebrow),
             title = stringResource(Res.string.nav_profile),
         )
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Avatar(initials = username.take(2).uppercase(), size = 88.dp, gradient = AvatarGradients.Blue)
-            Text(
-                stringResource(Res.string.profile_username, username),
-                style = CardwiseTheme.typography.title,
-                color = colors.text,
-                modifier = Modifier.padding(top = 13.dp),
-            )
-            Text(email, style = CardwiseTheme.typography.label, color = colors.muted, modifier = Modifier.padding(top = 6.dp))
+        when {
+            state.loadFailed -> ErrorState(CardwiseIcon.User, stringResource(Res.string.collector_error_title), viewModel::load)
+            me == null -> Box(Modifier.fillMaxWidth().padding(top = 64.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = CardwiseTheme.colors.blue)
+            }
+            else -> {
+                Header(me)
+                Stats(me)
+                CardwiseButton(
+                    text = stringResource(Res.string.action_logout),
+                    onClick = { confirmLogout = true },
+                    variant = ButtonVariant.Danger,
+                    modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                )
+                if (logoutFailed) {
+                    Text(
+                        stringResource(Res.string.profile_logout_everywhere_failed),
+                        style = CardwiseTheme.typography.caption,
+                        color = CardwiseTheme.colors.danger,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+            }
         }
-        CardwiseButton(
-            text = stringResource(Res.string.action_logout),
-            onClick = { confirmLogout = true },
-            variant = ButtonVariant.Danger,
-            modifier = Modifier.fillMaxWidth(),
-        )
     }
 
     if (confirmLogout) {
-        ConfirmSheet(
-            title = stringResource(Res.string.profile_logout_title),
-            message = stringResource(Res.string.profile_logout_message),
-            confirmText = stringResource(Res.string.action_logout),
-            onConfirm = {
+        LogoutSheet(
+            onLogout = {
                 confirmLogout = false
                 onLogout()
             },
+            onLogoutEverywhere = {
+                confirmLogout = false
+                onLogoutEverywhere()
+            },
             onDismiss = { confirmLogout = false },
+        )
+    }
+}
+
+/** Avatar, name, email address and username. */
+@Composable
+private fun Header(me: GetMeOutputBody) {
+    val colors = CardwiseTheme.colors
+    Column(Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 21.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        // Initials until users can upload a profile picture.
+        Avatar(initials = me.shownName.take(2).uppercase(), size = 88.dp, gradient = AvatarGradients.Blue)
+        Text(me.shownName, style = CardwiseTheme.typography.title, color = colors.text, modifier = Modifier.padding(top = 13.dp))
+        Text(me.email, style = CardwiseTheme.typography.label, color = colors.muted, modifier = Modifier.padding(top = 6.dp))
+        // Without a display name the username is already the name above.
+        if (me.displayName != null) {
+            CardwiseBadge(
+                stringResource(Res.string.profile_username, me.username.orEmpty()),
+                tone = BadgeTone.Blue,
+                modifier = Modifier.padding(top = 13.dp),
+            )
+        }
+    }
+}
+
+/** Total cards, unique cards and friends. */
+@Composable
+private fun Stats(me: GetMeOutputBody) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        StatCard(me.totalCards.toString(), stringResource(Res.string.collector_stat_cards), Modifier.weight(1f))
+        StatCard(me.uniqueCards.toString(), stringResource(Res.string.collection_stat_unique), Modifier.weight(1f))
+        StatCard(me.friendCount.toString(), stringResource(Res.string.nav_friends), Modifier.weight(1f))
+    }
+}
+
+/** Asks before signing out, and where: on this device only or on all of them. */
+@Composable
+private fun LogoutSheet(onLogout: () -> Unit, onLogoutEverywhere: () -> Unit, onDismiss: () -> Unit) {
+    BottomSheet(title = stringResource(Res.string.profile_logout_title), onDismiss = onDismiss) {
+        Text(
+            stringResource(Res.string.profile_logout_message),
+            style = CardwiseTheme.typography.caption,
+            color = CardwiseTheme.colors.muted,
+            modifier = Modifier.padding(top = 16.dp),
+        )
+        CardwiseButton(
+            text = stringResource(Res.string.action_logout),
+            onClick = onLogout,
+            variant = ButtonVariant.Danger,
+            modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+        )
+        CardwiseButton(
+            text = stringResource(Res.string.profile_logout_everywhere),
+            onClick = onLogoutEverywhere,
+            variant = ButtonVariant.Neutral,
+            modifier = Modifier.fillMaxWidth().padding(top = 9.dp),
         )
     }
 }
