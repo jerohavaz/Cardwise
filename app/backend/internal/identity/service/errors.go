@@ -14,6 +14,9 @@ var (
 	ErrUsernameAlreadyClaimed = errors.New("username already claimed")
 	ErrInvalidDisplayName     = errors.New("invalid display name")
 	ErrInvalidBio             = errors.New("invalid bio")
+	ErrInvalidAvatar          = errors.New("avatar must be a JPEG or PNG image")
+	ErrAvatarTooLarge         = errors.New("avatar is too large")
+	ErrStorageUnavailable     = errors.New("storage unavailable")
 )
 
 var (

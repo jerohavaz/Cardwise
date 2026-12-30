@@ -16,6 +16,7 @@ type UserRepository interface {
 	UpdateEmail(ctx context.Context, userID uuid.UUID, currentEmail, newEmail string) (User, error)
 	UpdateProfile(ctx context.Context, userID uuid.UUID, update ProfileUpdate) (User, error)
 	Stats(ctx context.Context, userID uuid.UUID) (UserStats, error)
+	SetAvatar(ctx context.Context, userID uuid.UUID, key *string) (User, error)
 }
 
 type SessionRepository interface {

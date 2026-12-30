@@ -20,7 +20,7 @@ SET
 WHERE id = $2::uuid
   AND is_active
   AND username IS NULL
-RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
+RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio, avatar_object_key
 `
 
 type ClaimUsernameParams struct {
@@ -46,12 +46,13 @@ func (q *Queries) ClaimUsername(ctx context.Context, arg ClaimUsernameParams) (U
 		&i.UpdatedAt,
 		&i.DisplayName,
 		&i.Bio,
+		&i.AvatarObjectKey,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio, avatar_object_key
 FROM users
 WHERE lower(email) = lower($1::text)
 `
@@ -70,13 +71,14 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.UpdatedAt,
 		&i.DisplayName,
 		&i.Bio,
+		&i.AvatarObjectKey,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
 
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio, avatar_object_key
 FROM users
 WHERE id = $1::uuid
 `
@@ -97,6 +99,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.UpdatedAt,
 		&i.DisplayName,
 		&i.Bio,
+		&i.AvatarObjectKey,
 	)
 	return i, err
 }
@@ -165,7 +168,7 @@ func (q *Queries) InsertVerifiedUser(ctx context.Context, email string) error {
 }
 
 const lockUserByEmail = `-- name: LockUserByEmail :one
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio, avatar_object_key
 FROM users
 WHERE lower(email) = lower($1::text)
 FOR UPDATE
@@ -186,13 +189,14 @@ func (q *Queries) LockUserByEmail(ctx context.Context, email string) (User, erro
 		&i.UpdatedAt,
 		&i.DisplayName,
 		&i.Bio,
+		&i.AvatarObjectKey,
 	)
 	return i, err
 }
 
 const lockUserByID = `-- name: LockUserByID :one
 
-SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
+SELECT id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio, avatar_object_key
 FROM users
 WHERE id = $1::uuid
 FOR UPDATE
@@ -215,6 +219,40 @@ func (q *Queries) LockUserByID(ctx context.Context, id uuid.UUID) (User, error) 
 		&i.UpdatedAt,
 		&i.DisplayName,
 		&i.Bio,
+		&i.AvatarObjectKey,
+	)
+	return i, err
+}
+
+const setUserAvatar = `-- name: SetUserAvatar :one
+UPDATE users
+SET
+    avatar_object_key = $1::text,
+    updated_at = NOW()
+WHERE id = $2::uuid
+  AND is_active
+RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio, avatar_object_key
+`
+
+type SetUserAvatarParams struct {
+	AvatarObjectKey *string
+	ID              uuid.UUID
+}
+
+func (q *Queries) SetUserAvatar(ctx context.Context, arg SetUserAvatarParams) (User, error) {
+	row := q.db.QueryRow(ctx, setUserAvatar, arg.AvatarObjectKey, arg.ID)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.IsActive,
+		&i.EmailVerifiedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DisplayName,
+		&i.Bio,
+		&i.AvatarObjectKey,
 	)
 	return i, err
 }
@@ -229,7 +267,7 @@ SET
 WHERE id = $2::uuid
   AND is_active
   AND lower(email) = lower($3::text)
-RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
+RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio, avatar_object_key
 `
 
 type UpdateUserEmailParams struct {
@@ -257,6 +295,7 @@ func (q *Queries) UpdateUserEmail(ctx context.Context, arg UpdateUserEmailParams
 		&i.UpdatedAt,
 		&i.DisplayName,
 		&i.Bio,
+		&i.AvatarObjectKey,
 	)
 	return i, err
 }
@@ -275,7 +314,7 @@ SET
     updated_at = NOW()
 WHERE id = $5::uuid
   AND is_active
-RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio
+RETURNING id, email, username, is_active, email_verified_at, created_at, updated_at, display_name, bio, avatar_object_key
 `
 
 type UpdateUserProfileParams struct {
@@ -305,6 +344,7 @@ func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfilePa
 		&i.UpdatedAt,
 		&i.DisplayName,
 		&i.Bio,
+		&i.AvatarObjectKey,
 	)
 	return i, err
 }

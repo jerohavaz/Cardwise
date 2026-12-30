@@ -26,6 +26,7 @@ func user(u db.User, err error) (service.User, error) {
 		Username:        u.Username,
 		DisplayName:     u.DisplayName,
 		Bio:             u.Bio,
+		AvatarKey:       u.AvatarObjectKey,
 		IsActive:        u.IsActive,
 		EmailVerifiedAt: u.EmailVerifiedAt,
 		CreatedAt:       u.CreatedAt,
@@ -119,6 +120,17 @@ func (r *UserRepository) Stats(ctx context.Context, userID uuid.UUID) (service.U
 		UniqueCards: row.UniqueCards,
 		Friends:     row.Friends,
 	}, nil
+}
+
+func (r *UserRepository) SetAvatar(
+	ctx context.Context,
+	userID uuid.UUID,
+	key *string,
+) (service.User, error) {
+	if err := r.requireTx(); err != nil {
+		return service.User{}, err
+	}
+	return user(r.q.SetUserAvatar(ctx, db.SetUserAvatarParams{ID: userID, AvatarObjectKey: key}))
 }
 
 func emptyToNil(value *string) *string {

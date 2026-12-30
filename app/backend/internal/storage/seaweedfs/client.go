@@ -92,3 +92,19 @@ func (c *Client) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 	}
 	return res.Body, nil
 }
+
+func (c *Client) Delete(ctx context.Context, key string) error {
+	endpoint, err := c.endpoint(key)
+	if err != nil {
+		return err
+	}
+	err = c.http.Delete(ctx, endpoint)
+	var status *httpclient.StatusError
+	if errors.As(err, &status) && status.Code == http.StatusNotFound {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("delete %s: %w", key, err)
+	}
+	return nil
+}

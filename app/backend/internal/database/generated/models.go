@@ -54,4 +54,5 @@ type User struct {
 	UpdatedAt       time.Time
 	DisplayName     *string
 	Bio             *string
+	AvatarObjectKey *string
 }

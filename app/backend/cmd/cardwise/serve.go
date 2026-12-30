@@ -8,12 +8,14 @@ import (
 	"cardwise/backend/internal/config"
 	"cardwise/backend/internal/database"
 	db "cardwise/backend/internal/database/generated"
+	"cardwise/backend/internal/httpclient"
 	"cardwise/backend/internal/identity/mailer"
 	identityservice "cardwise/backend/internal/identity/service"
 	identitystore "cardwise/backend/internal/identity/store"
 	inventoryservice "cardwise/backend/internal/inventory/service"
 	"cardwise/backend/internal/logging"
 	socialservice "cardwise/backend/internal/social/service"
+	"cardwise/backend/internal/storage/seaweedfs"
 	"cardwise/backend/internal/token"
 	tradingservice "cardwise/backend/internal/trading/service"
 	tradingstore "cardwise/backend/internal/trading/store"
@@ -55,22 +57,23 @@ func runServe(ctx context.Context) error {
 		return fmt.Errorf("initialize mailer: %w", err)
 	}
 
+	catalogCfg, err := config.LoadCatalog()
+	if err != nil {
+		return err
+	}
+
 	store := identitystore.NewStore(pool)
 	identity, err := identityservice.New(
 		store.Repositories(),
 		store,
 		sender,
 		signer,
+		seaweedfs.New(httpclient.New(), catalogCfg.FilerURL),
 		cfg.Identity,
 		logger,
 	)
 	if err != nil {
 		return fmt.Errorf("initialize identity: %w", err)
-	}
-
-	catalogCfg, err := config.LoadCatalog()
-	if err != nil {
-		return err
 	}
 	catalog := newCatalog(pool, catalogCfg, logger)
 	syncCtx, stopSync := context.WithCancel(ctx)

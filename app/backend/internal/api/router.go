@@ -61,7 +61,7 @@ func Router(
 
 	h := humachi.New(r, cfg)
 
-	identityhttp.Register(h, identityService, logger)
+	identityhttp.Register(h, r, identityService, logger)
 	cataloghttp.Register(h, r, catalogService, logger)
 	inventoryhttp.Register(h, inventoryService, logger)
 	socialhttp.Register(h, socialService, logger)

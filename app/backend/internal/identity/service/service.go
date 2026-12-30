@@ -32,13 +32,14 @@ type TokenSigner interface {
 }
 
 type Service struct {
-	repos  Repositories
-	tx     TransactionManager
-	mailer Sender
-	signer TokenSigner
-	cfg    Config
-	log    *zap.Logger
-	now    func() time.Time
+	repos   Repositories
+	tx      TransactionManager
+	mailer  Sender
+	signer  TokenSigner
+	avatars AvatarStorage
+	cfg     Config
+	log     *zap.Logger
+	now     func() time.Time
 }
 
 func New(
@@ -46,6 +47,7 @@ func New(
 	tx TransactionManager,
 	sender Sender,
 	signer TokenSigner,
+	avatars AvatarStorage,
 	cfg Config,
 	logger *zap.Logger,
 ) (*Service, error) {
@@ -65,12 +67,13 @@ func New(
 	// Copy secret to avoid accidental mutation by the caller.
 	cfg.OTPSecret = append([]byte(nil), cfg.OTPSecret...)
 	return &Service{
-		repos:  repos,
-		tx:     tx,
-		mailer: sender,
-		signer: signer,
-		cfg:    cfg,
-		log:    logger.Named("identity.service"),
-		now:    func() time.Time { return time.Now().UTC() },
+		repos:   repos,
+		tx:      tx,
+		mailer:  sender,
+		signer:  signer,
+		avatars: avatars,
+		cfg:     cfg,
+		log:     logger.Named("identity.service"),
+		now:     func() time.Time { return time.Now().UTC() },
 	}, nil
 }

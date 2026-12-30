@@ -130,3 +130,12 @@ SELECT
           AND (f.sender_id = sqlc.arg(id)::uuid OR f.receiver_id = sqlc.arg(id)::uuid)
           AND u.is_active
     )::bigint AS friends;
+
+-- name: SetUserAvatar :one
+UPDATE users
+SET
+    avatar_object_key = sqlc.narg(avatar_object_key)::text,
+    updated_at = NOW()
+WHERE id = sqlc.arg(id)::uuid
+  AND is_active
+RETURNING *;
