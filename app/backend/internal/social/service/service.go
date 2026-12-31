@@ -49,13 +49,15 @@ var (
 )
 
 type UserSummary struct {
-	ID       string `json:"id" format:"uuid" doc:"User UUID"`
-	Username string `json:"username"`
+	ID        string  `json:"id" format:"uuid" doc:"User UUID"`
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatarUrl" nullable:"true" doc:"Relative URL of the profile picture; null if there is none"`
 }
 
 type SearchResult struct {
 	ID         string  `json:"id" format:"uuid" doc:"User UUID"`
 	Username   string  `json:"username"`
+	AvatarURL  *string `json:"avatarUrl" nullable:"true" doc:"Relative URL of the profile picture; null if there is none"`
 	Friendship string  `json:"friendship" enum:"none,request_sent,request_received,friends"`
 	RequestID  *string `json:"requestId" format:"uuid" doc:"Pending or accepted friend request UUID; null if there is none"`
 }
@@ -70,9 +72,10 @@ type FriendRequest struct {
 }
 
 type Friend struct {
-	ID       string    `json:"id" format:"uuid" doc:"User UUID"`
-	Username string    `json:"username"`
-	Since    time.Time `json:"since" doc:"When the friend request was accepted"`
+	ID        string    `json:"id" format:"uuid" doc:"User UUID"`
+	Username  string    `json:"username"`
+	AvatarURL *string   `json:"avatarUrl" nullable:"true" doc:"Relative URL of the profile picture; null if there is none"`
+	Since     time.Time `json:"since" doc:"When the friend request was accepted"`
 }
 
 type FriendRequests struct {
@@ -134,6 +137,7 @@ func (s *Service) Search(
 		result := SearchResult{
 			ID:         row.ID.String(),
 			Username:   deref(row.Username),
+			AvatarURL:  avatar.URL(row.ID, row.AvatarObjectKey),
 			Friendship: friendship(viewerID, row.FriendshipSenderID, row.FriendshipStatus),
 		}
 		if row.FriendshipID != nil {
@@ -278,9 +282,10 @@ func (s *Service) Friends(ctx context.Context, userID uuid.UUID) ([]Friend, erro
 	friends := make([]Friend, 0, len(rows))
 	for _, row := range rows {
 		friends = append(friends, Friend{
-			ID:       row.ID.String(),
-			Username: deref(row.Username),
-			Since:    row.Since,
+			ID:        row.ID.String(),
+			Username:  deref(row.Username),
+			AvatarURL: avatar.URL(row.ID, row.AvatarObjectKey),
+			Since:     row.Since,
 		})
 	}
 	return friends, nil
@@ -303,7 +308,11 @@ func (s *Service) Requests(ctx context.Context, userID uuid.UUID) (FriendRequest
 		request := toRequest(
 			row.Friendship,
 			userID,
-			db.GetSocialUserRow{ID: otherID, Username: row.OtherUsername},
+			db.GetSocialUserRow{
+				ID:              otherID,
+				Username:        row.OtherUsername,
+				AvatarObjectKey: row.OtherAvatarObjectKey,
+			},
 		)
 		if request.Direction == DirectionIncoming {
 			result.Incoming = append(result.Incoming, request)
@@ -416,8 +425,9 @@ func toRequest(row db.Friendship, viewerID uuid.UUID, other db.GetSocialUserRow)
 		Status:    row.Status,
 		Direction: direction,
 		User: UserSummary{
-			ID:       other.ID.String(),
-			Username: deref(other.Username),
+			ID:        other.ID.String(),
+			Username:  deref(other.Username),
+			AvatarURL: avatar.URL(other.ID, other.AvatarObjectKey),
 		},
 		CreatedAt:  row.CreatedAt,
 		AcceptedAt: row.AcceptedAt,

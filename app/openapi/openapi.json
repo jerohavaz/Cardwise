@@ -897,6 +897,11 @@
       "Friend": {
         "additionalProperties": false,
         "properties": {
+          "avatarUrl": {
+            "description": "Relative URL of the profile picture; null if there is none",
+            "nullable": true,
+            "type": "string"
+          },
           "id": {
             "description": "User UUID",
             "format": "uuid",
@@ -914,6 +919,7 @@
         "required": [
           "id",
           "username",
+          "avatarUrl",
           "since"
         ],
         "type": "object"
@@ -1302,6 +1308,11 @@
       "SearchResult": {
         "additionalProperties": false,
         "properties": {
+          "avatarUrl": {
+            "description": "Relative URL of the profile picture; null if there is none",
+            "nullable": true,
+            "type": "string"
+          },
           "friendship": {
             "enum": [
               "none",
@@ -1329,6 +1340,7 @@
         "required": [
           "id",
           "username",
+          "avatarUrl",
           "friendship",
           "requestId"
         ],
@@ -1729,6 +1741,11 @@
       "TradeUser": {
         "additionalProperties": false,
         "properties": {
+          "avatarUrl": {
+            "description": "Relative URL of the profile picture; null if there is none",
+            "nullable": true,
+            "type": "string"
+          },
           "id": {
             "description": "User UUID",
             "format": "uuid",
@@ -1740,7 +1757,8 @@
         },
         "required": [
           "id",
-          "username"
+          "username",
+          "avatarUrl"
         ],
         "type": "object"
       },
@@ -1768,6 +1786,11 @@
       "UserSummary": {
         "additionalProperties": false,
         "properties": {
+          "avatarUrl": {
+            "description": "Relative URL of the profile picture; null if there is none",
+            "nullable": true,
+            "type": "string"
+          },
           "id": {
             "description": "User UUID",
             "format": "uuid",
@@ -1779,7 +1802,8 @@
         },
         "required": [
           "id",
-          "username"
+          "username",
+          "avatarUrl"
         ],
         "type": "object"
       },

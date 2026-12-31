@@ -7,6 +7,7 @@ import (
 	"image/png"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	identity "cardwise/backend/internal/identity/service"
@@ -55,4 +56,41 @@ func TestAvatarUpload(t *testing.T) {
 		t.Fatalf("old avatar was not replaced: %v", keys)
 	}
 	f.http(http.MethodGet, first.AvatarURL, nil, "", 404)
+}
+
+func TestAvatarInFriendsAndTrades(t *testing.T) {
+	f := setup(t)
+	cards := seedCollectionCards(f)
+	alice := f.member("alice")
+	bob := f.member("bob")
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	avatar := decode[struct {
+		AvatarURL string `json:"avatar_url"`
+	}](t, f.uploadAvatar(alice.access, picture.Bytes(), 200)).AvatarURL
+	shows := func(path string) {
+		t.Helper()
+		body := f.http(http.MethodGet, path, nil, bob.access, 200).Body.String()
+		if !strings.Contains(body, `"avatarUrl":"`+avatar+`"`) {
+			t.Fatalf("%s has no avatar: %s", path, body)
+		}
+	}
+
+	shows("/v1/users/search?q=alice")
+	request := f.sendRequest(alice, bob.id, 201)
+	shows("/v1/friends/requests")
+	f.http(http.MethodPost, "/v1/friends/requests/"+request.ID+"/accept", nil, bob.access, 200)
+	shows("/v1/friends")
+
+	f.addToCollection(alice.access, map[string]any{"variantId": cards["Pikachu"]}, 201)
+	offer := decode[struct {
+		ID string `json:"id"`
+	}](t, f.http(http.MethodPost, "/v1/trades", map[string]any{
+		"receiverId": bob.id,
+		"give":       []tradeItem{{cards["Pikachu"], 1}},
+	}, alice.access, 201))
+	shows("/v1/trades?box=incoming")
+	shows("/v1/trades/" + offer.ID)
 }

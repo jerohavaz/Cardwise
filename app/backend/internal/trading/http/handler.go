@@ -8,6 +8,7 @@ import (
 
 	"cardwise/backend/internal/api/middleware"
 	"cardwise/backend/internal/api/response"
+	"cardwise/backend/internal/shared/avatar"
 	"cardwise/backend/internal/shared/card"
 	trading "cardwise/backend/internal/trading/service"
 
@@ -33,8 +34,9 @@ type createInput struct {
 }
 
 type TradeUser struct {
-	ID       string `json:"id" format:"uuid" doc:"User UUID"`
-	Username string `json:"username"`
+	ID        string  `json:"id" format:"uuid" doc:"User UUID"`
+	Username  string  `json:"username"`
+	AvatarURL *string `json:"avatarUrl" nullable:"true" doc:"Relative URL of the profile picture; null if there is none"`
 }
 
 type TradeItem struct {
@@ -183,7 +185,7 @@ func Register(h huma.API, svc *trading.Service, logger *zap.Logger) {
 				ID:        o.ID.String(),
 				Status:    o.Status,
 				Direction: direction(o.SenderID, userID),
-				User:      TradeUser{ID: o.Other.ID.String(), Username: o.Other.Username},
+				User:      toUser(o.Other),
 				Give:      toThumbnails(o.Give),
 				Get:       toThumbnails(o.Get),
 				CreatedAt: o.CreatedAt,
@@ -353,13 +355,21 @@ func toThumbnails(items []trading.Thumbnail) []TradeThumbnail {
 	return result
 }
 
+func toUser(p trading.Participant) TradeUser {
+	return TradeUser{
+		ID:        p.ID.String(),
+		Username:  p.Username,
+		AvatarURL: avatar.URL(p.ID, p.AvatarKey),
+	}
+}
+
 func toOffer(o trading.Offer, viewerID uuid.UUID) TradeOffer {
 	result := TradeOffer{
 		ID:        o.ID.String(),
 		Status:    o.Status,
 		Direction: direction(o.Sender.ID, viewerID),
-		Sender:    TradeUser{ID: o.Sender.ID.String(), Username: o.Sender.Username},
-		Receiver:  TradeUser{ID: o.Receiver.ID.String(), Username: o.Receiver.Username},
+		Sender:    toUser(o.Sender),
+		Receiver:  toUser(o.Receiver),
 		Message:   o.Message,
 		History:   []TradeHistoryEntry{},
 		Give:      toItems(o.Give),

@@ -27,7 +27,7 @@ class TradeSidesTest {
             id = "o1",
             status = TradeOfferSummary.Status.PENDING,
             updatedAt = "2026-12-28T10:00:00Z",
-            user = TradeUser(id = "u1", username = "mira"),
+            user = TradeUser(avatarUrl = null, id = "u1", username = "mira"),
         )
 
     @Test
@@ -53,8 +53,8 @@ class TradeSidesTest {
         assertEquals(emptyList(), offer.youGet)
     }
 
-    private val mira = TradeUser(id = "u1", username = "mira")
-    private val theo = TradeUser(id = "u2", username = "theo")
+    private val mira = TradeUser(avatarUrl = null, id = "u1", username = "mira")
+    private val theo = TradeUser(avatarUrl = null, id = "u2", username = "theo")
     private val glurak = listOf(item("Glurak"))
     private val pikachu = listOf(item("Pikachu"))
 
