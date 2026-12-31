@@ -91,7 +91,10 @@ class TradeBuilderViewModel(private val api: Api) : ViewModel() {
                     val offer = api.trade(counterOfferId)
                     withCards(TradeBuilderUiState(friend = offer.partner, give = offer.youGive.picked(), get = offer.youGet.picked()))
                 }
-                friendId != null -> withCards(TradeBuilderUiState(friend = TradeUser(id = friendId, username = api.userProfile(friendId).username)))
+                friendId != null -> {
+                    val profile = api.userProfile(friendId)
+                    withCards(TradeBuilderUiState(friend = TradeUser(avatarUrl = profile.avatarUrl, id = friendId, username = profile.username)))
+                }
                 else -> TradeBuilderUiState(friends = api.listFriends(), isLoading = false)
             }
         }
@@ -99,7 +102,7 @@ class TradeBuilderViewModel(private val api: Api) : ViewModel() {
 
     /** Step 1: the friend to trade with. */
     fun pick(friend: Friend) = load {
-        withCards(TradeBuilderUiState(friends = state.friends, friend = TradeUser(id = friend.id, username = friend.username)))
+        withCards(TradeBuilderUiState(friends = state.friends, friend = TradeUser(avatarUrl = friend.avatarUrl, id = friend.id, username = friend.username)))
     }
 
     /** Loads a step of the builder; a newer call cancels an older one. */

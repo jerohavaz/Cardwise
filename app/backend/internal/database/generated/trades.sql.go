@@ -119,8 +119,10 @@ SELECT
     o.id,
     o.sender_id,
     s.username AS sender_username,
+    s.avatar_object_key AS sender_avatar_object_key,
     o.receiver_id,
     r.username AS receiver_username,
+    r.avatar_object_key AS receiver_avatar_object_key,
     o.status,
     o.message,
     o.countered_from_id,
@@ -135,17 +137,19 @@ WHERE o.id = $1::uuid
 `
 
 type GetTradeOfferRow struct {
-	ID               uuid.UUID
-	SenderID         uuid.UUID
-	SenderUsername   *string
-	ReceiverID       uuid.UUID
-	ReceiverUsername *string
-	Status           string
-	Message          *string
-	CounteredFromID  *uuid.UUID
-	CounterOfferID   *uuid.UUID
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	ID                      uuid.UUID
+	SenderID                uuid.UUID
+	SenderUsername          *string
+	SenderAvatarObjectKey   *string
+	ReceiverID              uuid.UUID
+	ReceiverUsername        *string
+	ReceiverAvatarObjectKey *string
+	Status                  string
+	Message                 *string
+	CounteredFromID         *uuid.UUID
+	CounterOfferID          *uuid.UUID
+	CreatedAt               time.Time
+	UpdatedAt               time.Time
 }
 
 func (q *Queries) GetTradeOffer(ctx context.Context, id uuid.UUID) (GetTradeOfferRow, error) {
@@ -155,8 +159,10 @@ func (q *Queries) GetTradeOffer(ctx context.Context, id uuid.UUID) (GetTradeOffe
 		&i.ID,
 		&i.SenderID,
 		&i.SenderUsername,
+		&i.SenderAvatarObjectKey,
 		&i.ReceiverID,
 		&i.ReceiverUsername,
+		&i.ReceiverAvatarObjectKey,
 		&i.Status,
 		&i.Message,
 		&i.CounteredFromID,
@@ -447,7 +453,8 @@ SELECT
     o.created_at,
     o.updated_at,
     u.id AS other_id,
-    u.username AS other_username
+    u.username AS other_username,
+    u.avatar_object_key AS other_avatar_object_key
 FROM trade_offers o
 JOIN users u
     ON u.id = CASE
@@ -475,13 +482,14 @@ type ListTradeOffersParams struct {
 }
 
 type ListTradeOffersRow struct {
-	ID            uuid.UUID
-	SenderID      uuid.UUID
-	Status        string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	OtherID       uuid.UUID
-	OtherUsername *string
+	ID                   uuid.UUID
+	SenderID             uuid.UUID
+	Status               string
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	OtherID              uuid.UUID
+	OtherUsername        *string
+	OtherAvatarObjectKey *string
 }
 
 func (q *Queries) ListTradeOffers(ctx context.Context, arg ListTradeOffersParams) ([]ListTradeOffersRow, error) {
@@ -506,6 +514,7 @@ func (q *Queries) ListTradeOffers(ctx context.Context, arg ListTradeOffersParams
 			&i.UpdatedAt,
 			&i.OtherID,
 			&i.OtherUsername,
+			&i.OtherAvatarObjectKey,
 		); err != nil {
 			return nil, err
 		}

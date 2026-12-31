@@ -38,7 +38,7 @@ DELETE FROM friendships
 WHERE id = sqlc.arg(id)::uuid;
 
 -- name: GetSocialUser :one
-SELECT id, username, is_active
+SELECT id, username, avatar_object_key, is_active
 FROM users
 WHERE id = sqlc.arg(id)::uuid;
 
@@ -46,6 +46,7 @@ WHERE id = sqlc.arg(id)::uuid;
 SELECT
     u.id,
     u.username,
+    u.avatar_object_key,
     f.id AS friendship_id,
     f.sender_id AS friendship_sender_id,
     f.status AS friendship_status
@@ -69,6 +70,7 @@ OFFSET sqlc.arg(page_offset)::integer;
 SELECT
     u.id,
     u.username,
+    u.avatar_object_key,
     COALESCE(f.accepted_at, f.created_at)::timestamptz AS since
 FROM friendships f
 JOIN users u
@@ -84,7 +86,8 @@ ORDER BY lower(u.username), u.id;
 -- name: ListPendingFriendRequests :many
 SELECT
     sqlc.embed(f),
-    u.username AS other_username
+    u.username AS other_username,
+    u.avatar_object_key AS other_avatar_object_key
 FROM friendships f
 JOIN users u
     ON u.id = CASE
