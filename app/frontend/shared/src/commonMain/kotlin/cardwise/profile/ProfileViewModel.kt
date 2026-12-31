@@ -21,6 +21,9 @@ data class ProfileUiState(
     val saveFailed: Boolean = false,
     /** The backend has just confirmed the saving; the profile says so for a moment. */
     val saved: Boolean = false,
+    /** A new profile picture is on its way to the backend, or the picture is being removed. */
+    val isChangingPhoto: Boolean = false,
+    val photoFailed: Boolean = false,
 )
 
 /** The longest display name and bio the backend takes. */
@@ -47,10 +50,13 @@ class ProfileViewModel(private val api: Api) : ViewModel() {
     private var loading: Job? = null
     private var saving: Job? = null
 
+    /** The last change of the profile picture, kept to try it again. */
+    private var photoChange: (suspend () -> GetMeOutputBody)? = null
+
     /** Loads the profile. While a loaded one is on screen it stays there, also if loading again fails. */
     fun load() {
         loading?.cancel()
-        state = state.copy(loadFailed = false, saveFailed = false)
+        state = state.copy(loadFailed = false, saveFailed = false, photoFailed = false)
         loading = viewModelScope.launch {
             try {
                 state = state.copy(me = api.me())
@@ -85,6 +91,39 @@ class ProfileViewModel(private val api: Api) : ViewModel() {
             onSaved()
             delay(SavedNoticeMillis)
             state = state.copy(saved = false)
+        }
+    }
+
+    /** Uploads a JPEG file as the new profile picture. */
+    fun uploadPhoto(jpeg: ByteArray) = changePhoto { api.uploadAvatar(jpeg) }
+
+    /** Removes the profile picture, so the initials show again. */
+    fun removePhoto() = changePhoto {
+        api.removeAvatar()
+        // The backend answers without the user.
+        checkNotNull(state.me).copy(avatarUrl = null)
+    }
+
+    /** Tries the last change of the profile picture again after it failed. */
+    fun retryPhoto() {
+        photoChange?.let(::changePhoto)
+    }
+
+    private fun changePhoto(change: suspend () -> GetMeOutputBody) {
+        if (state.isChangingPhoto) return
+        photoChange = change
+        // An answer to an older request must not bring the picture before back.
+        loading?.cancel()
+        state = state.copy(isChangingPhoto = true, photoFailed = false)
+        viewModelScope.launch {
+            try {
+                val me = change()
+                state = state.copy(me = me, isChangingPhoto = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                state = state.copy(isChangingPhoto = false, photoFailed = true)
+            }
         }
     }
 }

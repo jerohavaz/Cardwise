@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cardwise.api.fileUrl
 import cardwise.api.generated.apis.TradesApi.BoxListTradeOffers
 import cardwise.api.generated.models.TradeOffer
 import cardwise.api.generated.models.TradeOfferSummary
@@ -144,7 +145,7 @@ private fun OfferCard(offer: TradeOfferSummary, onClick: () -> Unit) {
             if (waitsForUser) Res.string.trading_offer_incoming else Res.string.trading_offer_other,
             formatDate(offer.createdAt),
         ),
-        avatar = { UserAvatar(offer.user.username) },
+        avatar = { UserAvatar(offer.user.username, offer.user.avatarUrl?.let(::fileUrl)) },
         // The list and the single offer each come with their own status type; both hold the same values.
         trailing = { TradeStatusBadge(TradeOffer.Status.valueOf(offer.status.name), incoming) },
         details = {

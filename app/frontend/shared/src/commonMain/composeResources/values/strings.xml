@@ -297,6 +297,7 @@
     <string name="profile_photo_remove_confirm">Entfernen</string>
     <string name="profile_photo_busy">Profilbild wird gespeichert …</string>
     <string name="profile_photo_failed">Das Profilbild konnte nicht gespeichert werden. Prüfe die Verbindung und versuch es noch einmal.</string>
+    <string name="profile_photo_capture_failed">Das Foto konnte nicht aufgenommen werden. Versuch es noch einmal oder wähle ein Bild aus der Galerie.</string>
     <string name="profile_photo_unreadable">Dieses Bild kann nicht gelesen werden. Wähle bitte ein anderes.</string>
     <string name="profile_photo_denied_message">Erlaube den Zugriff in den Systemeinstellungen oder wähle ein Bild aus der Galerie.</string>
     <string name="profile_photo_unavailable_message">Dieses Gerät hat keine Kamera. Wähle ein Bild aus der Galerie.</string>

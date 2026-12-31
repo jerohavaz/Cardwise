@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cardwise.api.fileUrl
 import cardwise.api.generated.models.TradeItem
 import cardwise.api.generated.models.TradeOffer
 import cardwise.card.CardThumbnail
@@ -80,7 +81,7 @@ fun TradeOfferScreen(viewModel: TradeOfferViewModel, offerId: String, onBack: ()
                     PersonRow(
                         name = offer.partner.username,
                         subtitle = formatDate(offer.createdAt),
-                        avatar = { UserAvatar(offer.partner.username) },
+                        avatar = { UserAvatar(offer.partner.username, offer.partner.avatarUrl?.let(::fileUrl)) },
                         trailing = { TradeStatusBadge(offer.status, incoming) },
                     )
                 }

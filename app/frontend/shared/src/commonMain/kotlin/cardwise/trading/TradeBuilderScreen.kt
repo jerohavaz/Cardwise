@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cardwise.api.fileUrl
 import cardwise.api.generated.models.Friend
 import cardwise.api.generated.models.TradeUser
 import cardwise.card.CardThumbnail
@@ -163,7 +164,7 @@ private fun LazyListScope.friends(friends: List<Friend>, onPick: (Friend) -> Uni
         PersonRow(
             name = friend.username,
             subtitle = stringResource(Res.string.friends_since, formatDate(friend.since)),
-            avatar = { UserAvatar(friend.username) },
+            avatar = { UserAvatar(friend.username, friend.avatarUrl?.let(::fileUrl)) },
             onClick = { onPick(friend) },
         )
     }
@@ -175,7 +176,7 @@ private fun LazyListScope.cards(friend: TradeUser, state: TradeBuilderUiState, v
         PersonRow(
             name = stringResource(Res.string.trade_builder_with, friend.username),
             subtitle = stringResource(Res.string.trade_builder_hint),
-            avatar = { UserAvatar(friend.username) },
+            avatar = { UserAvatar(friend.username, friend.avatarUrl?.let(::fileUrl)) },
             trailing = if (onChange == null) null else {
                 {
                     Text(

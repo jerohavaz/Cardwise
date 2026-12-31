@@ -169,10 +169,14 @@ object AvatarGradients {
     val Lilac = listOf(Color(0xFFC9B2FF), Color(0xFF7A5CE0))
 }
 
-/** A user's avatar in a list: their initials, because the lists of the backend name no profile picture. */
+/**
+ * A user's avatar in a list: their profile picture, or their initials without one.
+ *
+ * @param imageUrl full address of the profile picture; null if the user has none
+ */
 @Composable
-fun UserAvatar(username: String) {
-    Avatar(initials = username.take(2).uppercase())
+fun UserAvatar(username: String, imageUrl: String?) {
+    Avatar(initials = username.take(2).uppercase(), imageUrl = imageUrl)
 }
 
 /**
