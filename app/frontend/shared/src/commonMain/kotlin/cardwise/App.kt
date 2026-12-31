@@ -29,7 +29,8 @@ fun App(store: TokenStore) {
     CardwiseTheme {
         // One client for the whole app, so the tokens are refreshed in one place only.
         val api = remember { Api(ApiBaseUrl, store) }
-        val auth = viewModel { AuthViewModel(ApiAuthService(api, store)) }
+        val service = remember { ApiAuthService(api, store) }
+        val auth = viewModel { AuthViewModel(service) }
         val state = auth.state
         AnimatedContent(
             targetState = state.step,
@@ -44,7 +45,15 @@ fun App(store: TokenStore) {
                 AuthStep.SignedIn -> {
                     // Logout clears the state while this screen still fades out, so it keeps who was signed in.
                     val username = remember { state.signedInAs.orEmpty() }
-                    MainScreen(api, username, state.logoutFailed, onLogout = auth::logout, onLogoutEverywhere = auth::logoutEverywhere)
+                    MainScreen(
+                        api = api,
+                        authService = service,
+                        username = username,
+                        logoutFailed = state.logoutFailed,
+                        onLogout = auth::logout,
+                        onLogoutEverywhere = auth::logoutEverywhere,
+                        onEmailChanged = auth::emailChanged,
+                    )
                 }
             }
         }

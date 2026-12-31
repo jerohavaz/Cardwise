@@ -1,5 +1,6 @@
 package cardwise.profile
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import cardwise.api.generated.models.GetMeOutputBody
 import cardwise.designsystem.components.Avatar
@@ -29,8 +32,11 @@ import cardwise.designsystem.components.ButtonVariant
 import cardwise.designsystem.components.CardwiseBadge
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.ErrorState
+import cardwise.designsystem.components.InfoBanner
 import cardwise.designsystem.components.NavBarSpace
+import cardwise.designsystem.components.Panel
 import cardwise.designsystem.components.ScreenHeader
+import cardwise.designsystem.components.SettingsRow
 import cardwise.designsystem.components.StatCard
 import cardwise.designsystem.icons.CardwiseIcon
 import cardwise.designsystem.theme.CardwiseTheme
@@ -41,16 +47,20 @@ import cardwise.shared.generated.resources.collector_error_title
 import cardwise.shared.generated.resources.collector_stat_cards
 import cardwise.shared.generated.resources.nav_friends
 import cardwise.shared.generated.resources.nav_profile
+import cardwise.shared.generated.resources.profile_edit
+import cardwise.shared.generated.resources.profile_email_title
 import cardwise.shared.generated.resources.profile_eyebrow
 import cardwise.shared.generated.resources.profile_logout_everywhere
 import cardwise.shared.generated.resources.profile_logout_everywhere_failed
 import cardwise.shared.generated.resources.profile_logout_message
 import cardwise.shared.generated.resources.profile_logout_title
+import cardwise.shared.generated.resources.profile_saved
 import cardwise.shared.generated.resources.profile_username
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The profile tab: who is signed in, their numbers, and signing out on this device or on all devices.
+ * The profile tab: who is signed in, their numbers, the way to change the profile and the email address,
+ * and signing out on this device or on all devices.
  *
  * @param logoutFailed signing out on all devices did not work, so the user is still signed in
  */
@@ -58,6 +68,8 @@ import org.jetbrains.compose.resources.stringResource
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     logoutFailed: Boolean,
+    onEdit: () -> Unit,
+    onChangeEmail: () -> Unit,
     onLogout: () -> Unit,
     onLogoutEverywhere: () -> Unit,
 ) {
@@ -78,8 +90,16 @@ fun ProfileScreen(
                 CircularProgressIndicator(color = CardwiseTheme.colors.blue)
             }
             else -> {
+                AnimatedVisibility(state.saved) {
+                    InfoBanner(stringResource(Res.string.profile_saved), Modifier.padding(top = 16.dp))
+                }
                 Header(me)
                 Stats(me)
+                Panel(Modifier.padding(top = 20.dp), contentPadding = 0.dp) {
+                    SettingsRow(stringResource(Res.string.profile_edit), CardwiseIcon.Pencil, onEdit)
+                    HorizontalDivider(color = CardwiseTheme.colors.line)
+                    SettingsRow(stringResource(Res.string.profile_email_title), CardwiseIcon.Mail, onChangeEmail)
+                }
                 CardwiseButton(
                     text = stringResource(Res.string.action_logout),
                     onClick = { confirmLogout = true },
@@ -113,7 +133,7 @@ fun ProfileScreen(
     }
 }
 
-/** Avatar, name, email address and username. */
+/** Avatar, name, email address, username and bio. */
 @Composable
 private fun Header(me: GetMeOutputBody) {
     val colors = CardwiseTheme.colors
@@ -127,6 +147,15 @@ private fun Header(me: GetMeOutputBody) {
             CardwiseBadge(
                 stringResource(Res.string.profile_username, me.username.orEmpty()),
                 tone = BadgeTone.Blue,
+                modifier = Modifier.padding(top = 13.dp),
+            )
+        }
+        me.bio?.let {
+            Text(
+                it,
+                style = CardwiseTheme.typography.label,
+                color = colors.text,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 13.dp),
             )
         }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cardwise.api.Api
 import cardwise.api.generated.models.EntryBody
+import cardwise.auth.AuthService
 import cardwise.collection.CollectionScreen
 import cardwise.collection.CollectionViewModel
 import cardwise.details.CardDetailsScreen
@@ -49,6 +52,9 @@ import cardwise.manual.ManualAddScreen
 import cardwise.manual.ManualAddViewModel
 import cardwise.pokedex.PokedexScreen
 import cardwise.pokedex.PokedexViewModel
+import cardwise.profile.EditProfileScreen
+import cardwise.profile.EmailChangeScreen
+import cardwise.profile.EmailChangeViewModel
 import cardwise.profile.ProfileScreen
 import cardwise.profile.ProfileViewModel
 import cardwise.scan.ScanScreen
@@ -69,14 +75,23 @@ import kotlin.math.sign
 /** Pages of the collection tab. */
 private enum class CollectionPage { Overview, Scan, ManualAdd, Details }
 
-/** The app after sign-in: the selected tab with the navigation bar floating above it. */
+/** Pages of the profile tab. */
+private enum class ProfilePage { Overview, Edit, Email }
+
+/**
+ * The app after sign-in: the selected tab with the navigation bar floating above it.
+ *
+ * @param onEmailChanged called with the new address after the user changed it, which ended all their sessions
+ */
 @Composable
 fun MainScreen(
     api: Api,
+    authService: AuthService,
     username: String,
     logoutFailed: Boolean,
     onLogout: () -> Unit,
     onLogoutEverywhere: () -> Unit,
+    onEmailChanged: (String) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(MainTab.Pokedex) }
     // Scanner, manual add and card details open on top of the collection tab.
@@ -96,6 +111,7 @@ fun MainScreen(
     var tradeBuilder by rememberSaveable { mutableStateOf(false) }
     // Collector profile opened from the friends tab; null shows the friends.
     var friendsUserId by rememberSaveable { mutableStateOf<String?>(null) }
+    var profilePage by rememberSaveable { mutableStateOf(ProfilePage.Overview) }
     // Counts the taps on the bar. Each tap builds the page anew, so a tap on the open tab scrolls its list to the top.
     var barTaps by remember { mutableIntStateOf(0) }
     // The long lists hide the bar once the user has scrolled down a good way; every other page always shows it.
@@ -107,11 +123,15 @@ fun MainScreen(
         MainTab.Profile -> true
     }
     val density = LocalDensity.current
+    val keyboard = WindowInsets.ime
+    val keyboardOpen by remember(keyboard, density) { derivedStateOf { keyboard.getBottom(density) > 0 } }
+    // Above the keyboard the bar would cover the forms of the profile, so it makes room while the user types.
+    val showsBar = !(keyboardOpen && tab == MainTab.Profile && profilePage != ProfilePage.Overview)
     val barScroll = remember(density) {
         with(density) { NavBarScroll(hideAfter = NavBarHideAfter.toPx(), showAfter = NavBarShowAfter.toPx()) }
     }
     // A page opened from a list starts with the bar, and so does the list when coming back.
-    LaunchedEffect(hidesBarOnScroll, tradeOfferId, tradeBuilder) { barScroll.show() }
+    LaunchedEffect(hidesBarOnScroll, tradeOfferId, tradeBuilder, profilePage) { barScroll.show() }
     Box(
         Modifier
             .fillMaxSize()
@@ -252,16 +272,36 @@ fun MainScreen(
                         )
                     }
                 }
-                MainTab.Profile -> ProfileScreen(
-                    viewModel = viewModel(key = "profile-$username") { ProfileViewModel(api) },
-                    logoutFailed = logoutFailed,
-                    onLogout = onLogout,
-                    onLogoutEverywhere = onLogoutEverywhere,
-                )
+                MainTab.Profile -> {
+                    val profile = viewModel(key = "profile-$username") { ProfileViewModel(api) }
+                    val emailChange = viewModel(key = "email-$username") { EmailChangeViewModel(authService) }
+                    val me = profile.state.me
+                    when {
+                        // The forms need the loaded user; until then, e.g. after the app was restored, the overview loads them.
+                        me == null || profilePage == ProfilePage.Overview -> ProfileScreen(
+                            viewModel = profile,
+                            logoutFailed = logoutFailed,
+                            onEdit = { profilePage = ProfilePage.Edit },
+                            onChangeEmail = {
+                                emailChange.reset()
+                                profilePage = ProfilePage.Email
+                            },
+                            onLogout = onLogout,
+                            onLogoutEverywhere = onLogoutEverywhere,
+                        )
+                        profilePage == ProfilePage.Edit -> EditProfileScreen(profile, me, onBack = { profilePage = ProfilePage.Overview })
+                        else -> EmailChangeScreen(
+                            viewModel = emailChange,
+                            currentEmail = me.email,
+                            onBack = { profilePage = ProfilePage.Overview },
+                            onChanged = onEmailChanged,
+                        )
+                    }
+                }
             }
         }
         AnimatedVisibility(
-            visible = !(hidesBarOnScroll && barScroll.hidden),
+            visible = showsBar && !(hidesBarOnScroll && barScroll.hidden),
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(tween(NavBarSlideMillis)) { it } + fadeIn(tween(NavBarSlideMillis)),
             exit = slideOutVertically(tween(NavBarSlideMillis)) { it } + fadeOut(tween(NavBarSlideMillis)),
@@ -276,6 +316,7 @@ fun MainScreen(
                     tradeOfferId = null
                     tradeBuilder = false
                     friendsUserId = null
+                    profilePage = ProfilePage.Overview
                     barTaps++
                 },
                 modifier = Modifier.safeDrawingPadding().padding(horizontal = 15.dp, vertical = 12.dp),

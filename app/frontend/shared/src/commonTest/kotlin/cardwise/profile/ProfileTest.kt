@@ -24,4 +24,13 @@ class ProfileTest {
 
     @Test
     fun theUsernameIsShownWithoutADisplayName() = assertEquals("alex", me(null).shownName)
+
+    @Test
+    fun aTextIsCutToItsLimit() {
+        assertEquals("abc", limited("abcdef", 3))
+        assertEquals("abc", limited("abc", 3))
+    }
+
+    @Test
+    fun anEmojiAtTheLimitIsNotCutInHalf() = assertEquals("ab", limited("ab\uD83D\uDE00", 3))
 }
