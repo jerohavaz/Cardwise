@@ -136,6 +136,16 @@ func (s *Service) initialEmailChange(
 	if requestID == uuid.Nil || challengeID == uuid.Nil || !codePattern.MatchString(code) {
 		return EmailChangeRequest{}, ErrInvalidChallenge
 	}
+	return s.ownEmailChange(ctx, userID, requestID)
+}
+
+func (s *Service) ownEmailChange(
+	ctx context.Context,
+	userID, requestID uuid.UUID,
+) (EmailChangeRequest, error) {
+	if userID == uuid.Nil || requestID == uuid.Nil {
+		return EmailChangeRequest{}, ErrInvalidID
+	}
 	request, err := s.repos.EmailChanges.GetByID(ctx, requestID)
 	if err != nil {
 		return EmailChangeRequest{}, err
@@ -251,9 +261,61 @@ func (s *Service) AuthorizeEmailChange(
 	if rejected != nil {
 		return Challenge{}, rejected
 	}
-	// On failure or if the response is lost, the client can restart the operation
-	// with RequestEmailChange after the cooldown; no second-stage resend RPC yet.
 	if err := s.deliver(ctx, next, nextCode); err != nil {
+		return Challenge{}, err
+	}
+	return s.challengeResponse(next), nil
+}
+
+func (s *Service) ResendEmailChangeCode(
+	ctx context.Context,
+	userID, requestID uuid.UUID,
+) (Challenge, error) {
+	initial, err := s.ownEmailChange(ctx, userID, requestID)
+	if err != nil {
+		return Challenge{}, err
+	}
+	var next AuthChallenge
+	var code string
+	err = s.tx.WithinTx(ctx, func(r Repositories) error {
+		request, err := s.lockEmailChange(ctx, r, userID, initial)
+		if err != nil {
+			return err
+		}
+		now := s.now()
+		if request.AuthorizedAt == nil || request.ExpiresAt.Before(now.Add(s.cfg.OTPTTL)) {
+			return ErrInvalidEmailChange
+		}
+		if err := s.checkRequestLimit(
+			ctx,
+			r.Challenges,
+			request.NewEmail,
+			PurposeVerifyNewEmail,
+			now,
+		); err != nil {
+			return err
+		}
+		if err := r.Challenges.InvalidatePendingEmailChange(
+			ctx,
+			request.ID,
+			PurposeVerifyNewEmail,
+		); err != nil {
+			return err
+		}
+		next, code, err = s.createChallenge(
+			ctx,
+			r.Challenges,
+			request.NewEmail,
+			PurposeVerifyNewEmail,
+			&request.ID,
+			now,
+		)
+		return err
+	})
+	if err != nil {
+		return Challenge{}, err
+	}
+	if err := s.deliver(ctx, next, code); err != nil {
 		return Challenge{}, err
 	}
 	return s.challengeResponse(next), nil

@@ -156,3 +156,40 @@ func TestEmailChangeHTTP(t *testing.T) {
 		401,
 	)
 }
+
+func TestResendEmailChangeCode(t *testing.T) {
+	f := setup(t)
+	u, r := f.signIn(testEmail)
+	change, err := f.svc.RequestEmailChange(f.ctx, u.ID, newEmail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const path = "/v1/users/me/email-change"
+	resend := map[string]string{"email_change_request_id": change.EmailChangeRequestID.String()}
+	body := map[string]string{
+		"email_change_request_id": change.EmailChangeRequestID.String(),
+		"challenge_id":            change.ChallengeID.String(),
+		"code":                    wrongCode(f.mail.code),
+	}
+	f.http(http.MethodPost, path+"/resend", resend, r.AccessToken, 409)
+	f.http(http.MethodPost, path+"/authorize", body, r.AccessToken, 422)
+	body["code"] = f.mail.code
+	first := decode[challengeResponse](
+		t,
+		f.http(http.MethodPost, path+"/authorize", body, r.AccessToken, 200),
+	)
+	body["challenge_id"], body["code"] = first.ID, f.mail.code
+	f.http(http.MethodPost, path+"/resend", resend, r.AccessToken, 429)
+
+	f.allowResend(newEmail)
+	next := decode[challengeResponse](
+		t,
+		f.http(http.MethodPost, path+"/resend", resend, r.AccessToken, 200),
+	)
+	if f.mail.email != newEmail || next.ID == first.ID {
+		t.Fatal("no new code for the new email")
+	}
+	f.http(http.MethodPost, path+"/confirm", body, r.AccessToken, 422)
+	body["challenge_id"], body["code"] = next.ID, f.mail.code
+	f.http(http.MethodPost, path+"/confirm", body, r.AccessToken, 204)
+}
