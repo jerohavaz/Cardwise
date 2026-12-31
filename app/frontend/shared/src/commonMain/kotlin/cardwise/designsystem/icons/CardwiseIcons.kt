@@ -20,6 +20,7 @@ import cardwise.shared.generated.resources.ic_close
 import cardwise.shared.generated.resources.ic_heart
 import cardwise.shared.generated.resources.ic_home
 import cardwise.shared.generated.resources.ic_layers
+import cardwise.shared.generated.resources.ic_mail
 import cardwise.shared.generated.resources.ic_pencil
 import cardwise.shared.generated.resources.ic_plus
 import cardwise.shared.generated.resources.ic_search
@@ -53,6 +54,7 @@ enum class CardwiseIcon(val resource: DrawableResource) {
     Trash(Res.drawable.ic_trash),
     Close(Res.drawable.ic_close),
     Pencil(Res.drawable.ic_pencil),
+    Mail(Res.drawable.ic_mail),
 }
 
 @Composable
