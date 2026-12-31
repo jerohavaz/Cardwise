@@ -104,11 +104,16 @@ func (r *repository) Offer(ctx context.Context, id uuid.UUID) (service.Offer, er
 		return service.Offer{}, err
 	}
 	offer := service.Offer{
-		ID:     row.ID,
-		Sender: service.Participant{ID: row.SenderID, Username: deref(row.SenderUsername)},
+		ID: row.ID,
+		Sender: service.Participant{
+			ID:        row.SenderID,
+			Username:  deref(row.SenderUsername),
+			AvatarKey: row.SenderAvatarObjectKey,
+		},
 		Receiver: service.Participant{
-			ID:       row.ReceiverID,
-			Username: deref(row.ReceiverUsername),
+			ID:        row.ReceiverID,
+			Username:  deref(row.ReceiverUsername),
+			AvatarKey: row.ReceiverAvatarObjectKey,
 		},
 		Status:          row.Status,
 		Message:         row.Message,
@@ -175,9 +180,13 @@ func (r *repository) ListOffers(
 		index[row.ID] = len(offers)
 		ids = append(ids, row.ID)
 		offers = append(offers, service.OfferSummary{
-			ID:        row.ID,
-			SenderID:  row.SenderID,
-			Other:     service.Participant{ID: row.OtherID, Username: deref(row.OtherUsername)},
+			ID:       row.ID,
+			SenderID: row.SenderID,
+			Other: service.Participant{
+				ID:        row.OtherID,
+				Username:  deref(row.OtherUsername),
+				AvatarKey: row.OtherAvatarObjectKey,
+			},
 			Status:    row.Status,
 			Give:      []service.Thumbnail{},
 			Get:       []service.Thumbnail{},

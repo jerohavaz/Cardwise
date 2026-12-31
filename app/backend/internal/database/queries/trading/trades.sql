@@ -44,8 +44,10 @@ SELECT
     o.id,
     o.sender_id,
     s.username AS sender_username,
+    s.avatar_object_key AS sender_avatar_object_key,
     o.receiver_id,
     r.username AS receiver_username,
+    r.avatar_object_key AS receiver_avatar_object_key,
     o.status,
     o.message,
     o.countered_from_id,
@@ -78,7 +80,8 @@ SELECT
     o.created_at,
     o.updated_at,
     u.id AS other_id,
-    u.username AS other_username
+    u.username AS other_username,
+    u.avatar_object_key AS other_avatar_object_key
 FROM trade_offers o
 JOIN users u
     ON u.id = CASE

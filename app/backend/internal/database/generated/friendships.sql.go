@@ -153,21 +153,27 @@ func (q *Queries) GetProfile(ctx context.Context, arg GetProfileParams) (GetProf
 }
 
 const getSocialUser = `-- name: GetSocialUser :one
-SELECT id, username, is_active
+SELECT id, username, avatar_object_key, is_active
 FROM users
 WHERE id = $1::uuid
 `
 
 type GetSocialUserRow struct {
-	ID       uuid.UUID
-	Username *string
-	IsActive bool
+	ID              uuid.UUID
+	Username        *string
+	AvatarObjectKey *string
+	IsActive        bool
 }
 
 func (q *Queries) GetSocialUser(ctx context.Context, id uuid.UUID) (GetSocialUserRow, error) {
 	row := q.db.QueryRow(ctx, getSocialUser, id)
 	var i GetSocialUserRow
-	err := row.Scan(&i.ID, &i.Username, &i.IsActive)
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.AvatarObjectKey,
+		&i.IsActive,
+	)
 	return i, err
 }
 
@@ -200,6 +206,7 @@ const listFriends = `-- name: ListFriends :many
 SELECT
     u.id,
     u.username,
+    u.avatar_object_key,
     COALESCE(f.accepted_at, f.created_at)::timestamptz AS since
 FROM friendships f
 JOIN users u
@@ -214,9 +221,10 @@ ORDER BY lower(u.username), u.id
 `
 
 type ListFriendsRow struct {
-	ID       uuid.UUID
-	Username *string
-	Since    time.Time
+	ID              uuid.UUID
+	Username        *string
+	AvatarObjectKey *string
+	Since           time.Time
 }
 
 func (q *Queries) ListFriends(ctx context.Context, userID uuid.UUID) ([]ListFriendsRow, error) {
@@ -228,7 +236,12 @@ func (q *Queries) ListFriends(ctx context.Context, userID uuid.UUID) ([]ListFrie
 	items := []ListFriendsRow{}
 	for rows.Next() {
 		var i ListFriendsRow
-		if err := rows.Scan(&i.ID, &i.Username, &i.Since); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Username,
+			&i.AvatarObjectKey,
+			&i.Since,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -242,7 +255,8 @@ func (q *Queries) ListFriends(ctx context.Context, userID uuid.UUID) ([]ListFrie
 const listPendingFriendRequests = `-- name: ListPendingFriendRequests :many
 SELECT
     f.id, f.sender_id, f.receiver_id, f.status, f.created_at, f.accepted_at,
-    u.username AS other_username
+    u.username AS other_username,
+    u.avatar_object_key AS other_avatar_object_key
 FROM friendships f
 JOIN users u
     ON u.id = CASE
@@ -256,8 +270,9 @@ ORDER BY f.created_at DESC, f.id
 `
 
 type ListPendingFriendRequestsRow struct {
-	Friendship    Friendship
-	OtherUsername *string
+	Friendship           Friendship
+	OtherUsername        *string
+	OtherAvatarObjectKey *string
 }
 
 func (q *Queries) ListPendingFriendRequests(ctx context.Context, userID uuid.UUID) ([]ListPendingFriendRequestsRow, error) {
@@ -277,6 +292,7 @@ func (q *Queries) ListPendingFriendRequests(ctx context.Context, userID uuid.UUI
 			&i.Friendship.CreatedAt,
 			&i.Friendship.AcceptedAt,
 			&i.OtherUsername,
+			&i.OtherAvatarObjectKey,
 		); err != nil {
 			return nil, err
 		}
@@ -360,6 +376,7 @@ const searchUsers = `-- name: SearchUsers :many
 SELECT
     u.id,
     u.username,
+    u.avatar_object_key,
     f.id AS friendship_id,
     f.sender_id AS friendship_sender_id,
     f.status AS friendship_status
@@ -390,6 +407,7 @@ type SearchUsersParams struct {
 type SearchUsersRow struct {
 	ID                 uuid.UUID
 	Username           *string
+	AvatarObjectKey    *string
 	FriendshipID       *uuid.UUID
 	FriendshipSenderID *uuid.UUID
 	FriendshipStatus   *string
@@ -412,6 +430,7 @@ func (q *Queries) SearchUsers(ctx context.Context, arg SearchUsersParams) ([]Sea
 		if err := rows.Scan(
 			&i.ID,
 			&i.Username,
+			&i.AvatarObjectKey,
 			&i.FriendshipID,
 			&i.FriendshipSenderID,
 			&i.FriendshipStatus,

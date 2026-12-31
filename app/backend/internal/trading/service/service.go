@@ -99,8 +99,9 @@ type InventoryKey struct {
 }
 
 type Participant struct {
-	ID       uuid.UUID
-	Username string
+	ID        uuid.UUID
+	Username  string
+	AvatarKey *string
 }
 
 type Item struct {
