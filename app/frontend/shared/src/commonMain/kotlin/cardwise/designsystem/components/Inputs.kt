@@ -37,6 +37,7 @@ import cardwise.designsystem.theme.CardwiseTheme
 import org.jetbrains.compose.resources.stringResource
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.action_open_filter
+import cardwise.shared.generated.resources.input_counter
 
 /** Base input field. Used by [SearchField] and [CardwiseTextField]. */
 @Composable
@@ -52,13 +53,17 @@ private fun FieldContainer(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     isError: Boolean = false,
     contentType: ContentType? = null,
+    minLines: Int = 1,
 ) {
     val colors = CardwiseTheme.colors
     val shape = CardwiseTheme.shapes.lg
+    // More than one line makes a text area: it grows with its text instead of scrolling sideways.
+    val multiline = minLines > 1
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
-        singleLine = true,
+        singleLine = !multiline,
+        minLines = minLines,
         textStyle = CardwiseTheme.typography.body.copy(color = colors.text),
         cursorBrush = SolidColor(colors.blue),
         keyboardOptions = keyboardOptions,
@@ -69,13 +74,14 @@ private fun FieldContainer(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(46.dp)
+                    .then(if (multiline) Modifier else Modifier.height(46.dp))
                     .shadow(1.dp, shape, ambientColor = CardwiseTheme.colors.shadow, spotColor = CardwiseTheme.colors.shadow)
                     .background(colors.surface, shape)
                     .border(1.dp, if (isError) colors.danger else colors.line, shape)
-                    .padding(start = 13.dp, end = if (trailing != null) 7.dp else 13.dp),
+                    .padding(start = 13.dp, end = if (trailing != null) 7.dp else 13.dp)
+                    .padding(vertical = if (multiline) 12.dp else 0.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = if (multiline) Alignment.Top else Alignment.CenterVertically,
             ) {
                 leading?.invoke()
                 Box(Modifier.weight(1f)) {
@@ -166,6 +172,30 @@ fun CardwiseTextField(
     }
 }
 
+/**
+ * Text field for several lines with a label and a counter, e.g. for the bio.
+ *
+ * @param maxLength the most characters the field takes; shown in the counter. The caller cuts the text to it.
+ */
+@Composable
+fun CardwiseTextArea(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    maxLength: Int,
+    modifier: Modifier = Modifier,
+    placeholder: String = "",
+) {
+    val colors = CardwiseTheme.colors
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, style = CardwiseTheme.typography.captionStrong, color = colors.muted, modifier = Modifier.weight(1f))
+            Text(stringResource(Res.string.input_counter, value.length, maxLength), style = CardwiseTheme.typography.caption, color = colors.muted)
+        }
+        FieldContainer(value = value, onValueChange = onValueChange, placeholder = placeholder, minLines = 4)
+    }
+}
+
 @Preview
 @Composable
 private fun InputsPreview() = PreviewContainer {
@@ -174,4 +204,5 @@ private fun InputsPreview() = PreviewContainer {
     CardwiseTextField("alex@cardwise.app", onValueChange = {}, label = "E-Mail-Adresse")
     CardwiseTextField("", onValueChange = {}, label = "Passwort", placeholder = "Mindestens 6 Zeichen", isPassword = true)
     CardwiseTextField("alex@", onValueChange = {}, label = "E-Mail-Adresse (Fehler)", isError = true)
+    CardwiseTextArea("Sammle seit 1999.", onValueChange = {}, label = "Über mich", maxLength = 180)
 }

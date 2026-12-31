@@ -52,6 +52,39 @@ class ApiAuthService(private val api: Api, private val store: TokenStore) : Auth
 
     override suspend fun logoutAll() = call { api.logoutAll() }
 
+    override suspend fun requestEmailChange(newEmail: String): EmailChange {
+        val change = call(
+            HttpStatusCode.BadRequest to AuthError.InvalidEmail,
+            HttpStatusCode.UnprocessableEntity to AuthError.InvalidEmail,
+            HttpStatusCode.Conflict to AuthError.EmailChangeRefused,
+            HttpStatusCode.TooManyRequests to AuthError.TooManyRequests,
+        ) { api.requestEmailChange(newEmail) }
+        return EmailChange(change.emailChangeRequestId, change.challengeId, change.resendAfter)
+    }
+
+    override suspend fun authorizeEmailChange(change: EmailChange, code: String): EmailChange {
+        val next = call(*codeErrors) { api.authorizeEmailChange(change.requestId, change.challengeId, code) }
+        return change.copy(challengeId = next.challengeId, resendAfterSeconds = next.resendAfter)
+    }
+
+    override suspend fun resendEmailChange(change: EmailChange): EmailChange {
+        val next = call(
+            HttpStatusCode.Conflict to AuthError.EmailChangeRefused,
+            HttpStatusCode.TooManyRequests to AuthError.TooManyRequests,
+        ) { api.resendEmailChange(change.requestId) }
+        return change.copy(challengeId = next.challengeId, resendAfterSeconds = next.resendAfter)
+    }
+
+    override suspend fun confirmEmailChange(change: EmailChange, code: String) =
+        call(*codeErrors) { api.confirmEmailChange(change.requestId, change.challengeId, code) }
+
+    /** What the backend answers to a code of an email change. */
+    private val codeErrors = arrayOf(
+        HttpStatusCode.UnprocessableEntity to AuthError.WrongCode,
+        HttpStatusCode.Conflict to AuthError.EmailChangeRefused,
+        HttpStatusCode.TooManyRequests to AuthError.TooManyRequests,
+    )
+
     /**
      * Runs a backend call and converts its failure into an [AuthException].
      * [errors] says what a status code means for this call.

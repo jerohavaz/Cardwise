@@ -27,6 +27,7 @@
     <string name="auth_email_label">E-Mail-Adresse</string>
     <string name="auth_email_placeholder">name@beispiel.de</string>
     <string name="auth_email_submit">Code senden</string>
+    <string name="auth_email_changed">Deine E-Mail-Adresse ist geändert. Melde dich jetzt mit der neuen Adresse an.</string>
     <string name="auth_email_hint">Neu hier? Mit dem Code wird automatisch ein Konto für dich angelegt.</string>
     <string name="auth_code_title">Code eingeben</string>
     <string name="auth_code_subtitle">Wir haben dir einen 6-stelligen Code an %1$s geschickt.</string>
@@ -49,6 +50,7 @@
     <string name="auth_error_too_many_requests">Zu viele Anfragen. Bitte warte kurz und versuch es dann noch einmal.</string>
     <string name="auth_error_username_taken">Dieser Benutzername ist schon vergeben.</string>
     <string name="auth_error_invalid_username">Der Benutzername erfüllt die Regeln nicht.</string>
+    <string name="auth_error_email_change_refused">Die Änderung ist abgelaufen oder die neue Adresse ist schon vergeben. Bitte fang noch einmal an.</string>
     <string name="auth_error_network">Keine Verbindung zum Server. Prüfe deine Internetverbindung.</string>
     <string name="auth_error_unknown">Etwas ist schiefgelaufen. Bitte versuch es noch einmal.</string>
 
@@ -273,4 +275,21 @@
     <string name="profile_logout_everywhere">Auf allen Geräten abmelden</string>
     <string name="profile_logout_everywhere_failed">Abmelden auf allen Geräten hat nicht geklappt. Du bist weiterhin angemeldet.</string>
     <string name="action_logout">Abmelden</string>
+    <string name="profile_edit">Profil bearbeiten</string>
+    <string name="profile_display_name">Anzeigename</string>
+    <string name="profile_bio">Über mich</string>
+    <string name="profile_bio_placeholder">Erzähl etwas über dich und deine Sammlung</string>
+    <string name="profile_save">Änderungen speichern</string>
+    <string name="profile_saved">Dein Profil ist gespeichert.</string>
+    <string name="profile_save_failed">Speichern hat nicht geklappt. Bitte versuch es noch einmal.</string>
+    <string name="profile_discard_title">Änderungen verwerfen?</string>
+    <string name="profile_discard_message">Deine Änderungen sind noch nicht gespeichert.</string>
+    <string name="profile_discard_confirm">Verwerfen</string>
+    <string name="profile_email_title">E-Mail-Adresse ändern</string>
+    <string name="profile_email_subtitle">Deine aktuelle Adresse ist %1$s. Zur Sicherheit bestätigst du die Änderung mit zwei Codes: einem an die aktuelle und einem an die neue Adresse.</string>
+    <string name="profile_email_new_label">Neue E-Mail-Adresse</string>
+    <string name="profile_email_hint">Nach der Änderung wirst du auf allen Geräten abgemeldet und meldest dich mit der neuen Adresse wieder an.</string>
+    <string name="profile_email_current_code">Schritt 1 von 2: Wir haben einen 6-stelligen Code an deine aktuelle Adresse %1$s geschickt.</string>
+    <string name="profile_email_new_code">Schritt 2 von 2: Wir haben einen 6-stelligen Code an deine neue Adresse %1$s geschickt.</string>
+    <string name="input_counter">%1$d/%2$d</string>
 </resources>

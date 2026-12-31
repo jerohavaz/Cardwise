@@ -12,6 +12,7 @@ import kotlin.time.TimeSource
  * - The code is always [Code].
  * - Usernames in [TakenUsernames] are already taken.
  * - A new code can only be requested after [ResendAfter], like the real backend.
+ * - An email change takes [Code] twice and ends the session.
  */
 class FakeAuthService(
     signedIn: Boolean = false,
@@ -22,6 +23,8 @@ class FakeAuthService(
     private var pendingEmail: String? = null
     private val usernames = mutableMapOf<String, String>()
     private val lastCodeSent = mutableMapOf<String, TimeMark>()
+    private var emailChange: EmailChange? = null
+    private var emailChanges = 0
 
     override suspend fun requestCode(email: String): CodeChallenge {
         delay(Latency)
@@ -64,6 +67,40 @@ class FakeAuthService(
     }
 
     override suspend fun logoutAll() = logout()
+
+    override suspend fun requestEmailChange(newEmail: String): EmailChange {
+        delay(Latency)
+        val current = user ?: throw AuthException(AuthError.Unknown)
+        if (!isValidEmail(newEmail)) throw AuthException(AuthError.InvalidEmail)
+        val last = lastCodeSent[current.email]
+        if (last != null && last.elapsedNow() < ResendAfter) throw AuthException(AuthError.TooManyRequests)
+        lastCodeSent[current.email] = timeSource.markNow()
+        emailChanges++
+        // Starting again replaces the change before, so its codes do not count any more.
+        return EmailChange("change-$emailChanges", "current-$emailChanges", ResendAfter.inWholeSeconds.toInt()).also { emailChange = it }
+    }
+
+    override suspend fun authorizeEmailChange(change: EmailChange, code: String): EmailChange {
+        delay(Latency)
+        if (change != emailChange) throw AuthException(AuthError.EmailChangeRefused)
+        if (code != Code) throw AuthException(AuthError.WrongCode)
+        return change.copy(challengeId = "new-$emailChanges").also { emailChange = it }
+    }
+
+    override suspend fun resendEmailChange(change: EmailChange): EmailChange {
+        delay(Latency)
+        if (change != emailChange || !change.challengeId.startsWith("new-")) throw AuthException(AuthError.EmailChangeRefused)
+        // The challenge before does not count any more.
+        return change.copy(challengeId = change.challengeId + "+").also { emailChange = it }
+    }
+
+    override suspend fun confirmEmailChange(change: EmailChange, code: String) {
+        delay(Latency)
+        if (change != emailChange || !change.challengeId.startsWith("new-")) throw AuthException(AuthError.EmailChangeRefused)
+        if (code != Code) throw AuthException(AuthError.WrongCode)
+        emailChange = null
+        user = null
+    }
 
     companion object {
         const val Code = "123456"

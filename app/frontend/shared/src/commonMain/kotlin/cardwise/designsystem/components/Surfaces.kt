@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -192,6 +193,21 @@ fun PersonRow(
     }
 }
 
+/** Row of a menu inside a [Panel] without padding: icon, title and an arrow, e.g. "Profil bearbeiten  >". */
+@Composable
+fun SettingsRow(title: String, icon: CardwiseIcon, onClick: () -> Unit) {
+    val colors = CardwiseTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 15.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconImage(icon, tint = colors.blue, size = 18.dp)
+        Text(title, style = CardwiseTheme.typography.labelStrong, color = colors.text, modifier = Modifier.weight(1f))
+        IconImage(CardwiseIcon.ChevronRight, tint = colors.muted, size = 16.dp)
+    }
+}
+
 /** Empty state, e.g. when a list has no items. */
 @Composable
 fun EmptyState(
@@ -265,6 +281,9 @@ private fun SurfacesPreview() = PreviewContainer {
         ValueRow("Letzter beobachteter Preis", "14,80 €", subtitle = "Simulierter Richtwert")
     }
     Avatar("MC", online = true)
+    Panel(contentPadding = 0.dp) {
+        SettingsRow("Profil bearbeiten", CardwiseIcon.Pencil, onClick = {})
+    }
     PersonRow(
         name = "Mira Chen",
         subtitle = "@miracollects",

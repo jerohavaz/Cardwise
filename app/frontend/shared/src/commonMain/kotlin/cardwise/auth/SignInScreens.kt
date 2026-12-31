@@ -65,10 +65,25 @@ fun EmailScreen(
         title = stringResource(Res.string.auth_email_title),
         subtitle = stringResource(Res.string.auth_email_subtitle),
     )
-    CardwiseTextField(
+    EmailField(
         value = state.email,
         onValueChange = onEmailChange,
         label = stringResource(Res.string.auth_email_label),
+        isError = state.error == AuthError.InvalidEmail,
+        onDone = onSubmit,
+    )
+    ErrorText(state.error)
+    SubmitButton(Res.string.auth_email_submit, busy = state.isBusy, enabled = state.canSubmitEmail, onClick = onSubmit)
+    InfoBanner(stringResource(if (state.emailChanged) Res.string.auth_email_changed else Res.string.auth_email_hint))
+}
+
+/** Field for an email address. */
+@Composable
+internal fun EmailField(value: String, onValueChange: (String) -> Unit, label: String, isError: Boolean, onDone: () -> Unit) {
+    CardwiseTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = label,
         placeholder = stringResource(Res.string.auth_email_placeholder),
         // Autocorrect off, so the keyboard suggests email addresses instead of ordinary words.
         keyboardOptions = KeyboardOptions(
@@ -76,13 +91,10 @@ fun EmailScreen(
             keyboardType = KeyboardType.Email,
             imeAction = ImeAction.Done,
         ),
-        isError = state.error == AuthError.InvalidEmail,
+        isError = isError,
         contentType = ContentType.EmailAddress,
-        onDone = onSubmit,
+        onDone = onDone,
     )
-    ErrorText(state.error)
-    SubmitButton(Res.string.auth_email_submit, busy = state.isBusy, enabled = state.canSubmitEmail, onClick = onSubmit)
-    InfoBanner(stringResource(Res.string.auth_email_hint))
 }
 
 /** Step 2: enter the 6-digit code and confirm it. */
@@ -100,30 +112,51 @@ fun CodeScreen(
         style = CardwiseTheme.typography.body,
         color = CardwiseTheme.colors.muted,
     )
+    CodeForm(
+        code = state.code,
+        onCodeChange = onCodeChange,
+        error = state.error,
+        busy = state.isBusy,
+        canSubmit = state.canSubmitCode,
+        onSubmit = onSubmit,
+        resendText = resendText(state.resendSeconds),
+        canResend = state.canResendCode,
+        onResend = onResend,
+    )
+}
+
+/** The field for a 6-digit code with its error, the button that confirms it and the one that asks for a new code. */
+@Composable
+internal fun CodeForm(
+    code: String,
+    onCodeChange: (String) -> Unit,
+    error: AuthError?,
+    busy: Boolean,
+    canSubmit: Boolean,
+    onSubmit: () -> Unit,
+    resendText: String,
+    canResend: Boolean,
+    onResend: () -> Unit,
+) {
     CardwiseTextField(
-        value = state.code,
+        value = code,
         onValueChange = onCodeChange,
         label = stringResource(Res.string.auth_code_label),
         placeholder = stringResource(Res.string.auth_code_placeholder),
         modifier = Modifier.focusOnStart(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        isError = state.error == AuthError.WrongCode,
+        isError = error == AuthError.WrongCode,
         onDone = onSubmit,
     )
-    ErrorText(state.error)
-    SubmitButton(Res.string.auth_code_submit, busy = state.isBusy, enabled = state.canSubmitCode, onClick = onSubmit)
-    CardwiseButton(
-        text = if (state.resendSeconds > 0) {
-            stringResource(Res.string.auth_code_resend_in, state.resendSeconds)
-        } else {
-            stringResource(Res.string.auth_code_resend)
-        },
-        onClick = onResend,
-        variant = ButtonVariant.Soft,
-        enabled = state.canResendCode,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    ErrorText(error)
+    SubmitButton(Res.string.auth_code_submit, busy = busy, enabled = canSubmit, onClick = onSubmit)
+    CardwiseButton(text = resendText, onClick = onResend, variant = ButtonVariant.Soft, enabled = canResend, modifier = Modifier.fillMaxWidth())
 }
+
+/** "Send the code again", with the seconds to wait while it is not possible yet. */
+@Composable
+internal fun resendText(seconds: Int): String =
+    if (seconds > 0) stringResource(Res.string.auth_code_resend_in, seconds) else stringResource(Res.string.auth_code_resend)
 
 /** Step 3 (only for new accounts): choose a username. */
 @Composable
@@ -211,7 +244,7 @@ private fun SubmitButton(text: StringResource, busy: Boolean, enabled: Boolean, 
 }
 
 @Composable
-private fun ErrorText(error: AuthError?) {
+internal fun ErrorText(error: AuthError?) {
     if (error == null) return
     Text(
         text = stringResource(error.message),
@@ -227,6 +260,7 @@ private val AuthError.message: StringResource
         AuthError.TooManyRequests -> Res.string.auth_error_too_many_requests
         AuthError.UsernameTaken -> Res.string.auth_error_username_taken
         AuthError.InvalidUsername -> Res.string.auth_error_invalid_username
+        AuthError.EmailChangeRefused -> Res.string.auth_error_email_change_refused
         AuthError.Network -> Res.string.auth_error_network
         AuthError.Unknown -> Res.string.auth_error_unknown
     }

@@ -25,6 +25,8 @@ data class AuthUiState(
     val signedInAs: String? = null,
     /** Signing out on all devices did not work; the user is still signed in. */
     val logoutFailed: Boolean = false,
+    /** The user changed their email address and signs in with the new one now. */
+    val emailChanged: Boolean = false,
 ) {
     val canSubmitEmail get() = !isBusy && isValidEmail(email)
     val canSubmitCode get() = !isBusy && code.length == CodeLength
@@ -145,6 +147,12 @@ class AuthViewModel(private val service: AuthService) : ViewModel() {
             }
             showSignIn()
         }
+    }
+
+    /** Shows the sign-in again after the user changed their email address, which ended all their sessions. */
+    fun emailChanged(newEmail: String) {
+        showSignIn()
+        state = state.copy(email = newEmail, emailChanged = true)
     }
 
     private fun showSignIn() {

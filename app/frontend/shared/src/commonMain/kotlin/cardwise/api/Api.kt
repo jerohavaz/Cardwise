@@ -1,5 +1,6 @@
 package cardwise.api
 
+import cardwise.api.generated.apis.AccountSecurityApi
 import cardwise.api.generated.apis.AuthenticationApi
 import cardwise.api.generated.apis.CatalogApi
 import cardwise.api.generated.apis.CatalogApi.SortSearchCatalog
@@ -17,6 +18,10 @@ import cardwise.api.generated.models.ChangeInputBody
 import cardwise.api.generated.models.ClaimUsernameInputBody
 import cardwise.api.generated.models.CollectionEntryBody
 import cardwise.api.generated.models.Counts
+import cardwise.api.generated.models.EmailChangeCodeInputBody
+import cardwise.api.generated.models.EmailChangeInputBody
+import cardwise.api.generated.models.EmailChangeOutputBody
+import cardwise.api.generated.models.EmailChangeResendInputBody
 import cardwise.api.generated.models.EntryBody
 import cardwise.api.generated.models.Filters
 import cardwise.api.generated.models.Friend
@@ -33,6 +38,7 @@ import cardwise.api.generated.models.CreateInputBody
 import cardwise.api.generated.models.TradeItemInput
 import cardwise.api.generated.models.TradeOffer
 import cardwise.api.generated.models.TradeOfferSummary
+import cardwise.api.generated.models.UpdateMeInputBody
 import cardwise.api.generated.models.VerifyInputBody
 import cardwise.api.generated.models.VerifyOutputBody
 import cardwise.auth.TokenStore
@@ -55,6 +61,7 @@ class Api(baseUrl: String, private val store: TokenStore) {
     private val auth = AuthenticationApi(baseUrl, client)
     private val users = UsersApi(baseUrl, client)
     private val sessions = SessionsApi(baseUrl, client)
+    private val security = AccountSecurityApi(baseUrl, client)
     private val collection = CollectionApi(baseUrl, client)
     private val catalog = CatalogApi(baseUrl, client)
     private val friends = FriendsApi(baseUrl, client)
@@ -75,6 +82,32 @@ class Api(baseUrl: String, private val store: TokenStore) {
     /** Returns the signed-in user. */
     suspend fun me(): GetMeOutputBody =
         users.getMe().body()
+
+    /** Changes the display name and the bio; an empty text removes it. Returns the user as they are afterwards. */
+    suspend fun updateProfile(displayName: String, bio: String): GetMeOutputBody =
+        users.updateMe(UpdateMeInputBody(bio = bio, displayName = displayName)).body()
+
+    /** Starts changing the email address: sends a 6-digit code to the current address. */
+    suspend fun requestEmailChange(newEmail: String): EmailChangeOutputBody =
+        security.requestEmailChange(EmailChangeInputBody(newEmail)).body()
+
+    /** Checks the code sent to the current address and sends one to the new address. */
+    suspend fun authorizeEmailChange(requestId: String, challengeId: String, code: String): ChallengeBody =
+        security.authorizeEmailChange(EmailChangeCodeInputBody(challengeId = challengeId, code = code, emailChangeRequestId = requestId)).body()
+
+    /** Sends a new code to the new address and returns its challenge; the code before does not count any more. */
+    suspend fun resendEmailChange(requestId: String): ChallengeBody =
+        security.resendEmailChangeCode(EmailChangeResendInputBody(requestId)).body()
+
+    /**
+     * Checks the code sent to the new address and changes the email address.
+     * The backend ends all sessions with it, so the local tokens are deleted.
+     */
+    suspend fun confirmEmailChange(requestId: String, challengeId: String, code: String) {
+        security.confirmEmailChange(EmailChangeCodeInputBody(challengeId = challengeId, code = code, emailChangeRequestId = requestId))
+        store.clear()
+        resetTokens()
+    }
 
     /** Sets the username during onboarding and returns it. */
     suspend fun setUsername(username: String): String =

@@ -1,7 +1,7 @@
 package cardwise.auth
 
 /**
- * What the sign-in flow needs from the backend.
+ * What the sign-in flow and the email change need from the backend.
  *
  * [ApiAuthService] talks to the real backend and maps the HTTP status codes to [AuthError].
  */
@@ -26,11 +26,40 @@ interface AuthService {
 
     /** Ends the user's sessions on all devices and deletes the stored tokens. If it fails, the user stays signed in. */
     suspend fun logoutAll()
+
+    /** Starts changing the email address: sends a 6-digit code to the current address. */
+    suspend fun requestEmailChange(newEmail: String): EmailChange
+
+    /**
+     * Checks the code sent to the current address and sends one to the new address.
+     * @return the change with the challenge for the new code
+     */
+    suspend fun authorizeEmailChange(change: EmailChange, code: String): EmailChange
+
+    /**
+     * Sends a new code to the new address; the code before does not count any more.
+     * @return the change with the challenge for the new code
+     */
+    suspend fun resendEmailChange(change: EmailChange): EmailChange
+
+    /**
+     * Checks the code sent to the new address and changes the email address.
+     * All sessions end with it, so the stored tokens are deleted.
+     */
+    suspend fun confirmEmailChange(change: EmailChange, code: String)
 }
 
 data class CodeChallenge(
     val challengeId: String,
     /** Seconds until a new code can be requested (`resend_after`). */
+    val resendAfterSeconds: Int,
+)
+
+/** A running email change and the code it waits for. */
+data class EmailChange(
+    val requestId: String,
+    val challengeId: String,
+    /** Seconds until a new code can be requested. */
     val resendAfterSeconds: Int,
 )
 
@@ -40,11 +69,11 @@ data class AuthUser(
     val onboardingRequired: Boolean,
 )
 
-/** Errors the sign-in screens can show. */
+/** Errors the sign-in and the email change screens can show. */
 enum class AuthError {
     InvalidEmail,
 
-    /** 401 on verify: wrong code, expired code or too many attempts. */
+    /** 401 on a code: wrong code, expired code or too many attempts. */
     WrongCode,
 
     /** 429 – a code was requested too recently. */
@@ -55,6 +84,9 @@ enum class AuthError {
 
     /** 422 on username. */
     InvalidUsername,
+
+    /** 409 on an email change: it has expired or was started again, or the new address is taken. */
+    EmailChangeRefused,
     Network,
     Unknown,
 }
