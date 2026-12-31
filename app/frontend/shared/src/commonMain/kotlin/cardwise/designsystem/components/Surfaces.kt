@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -21,8 +22,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cardwise.designsystem.icons.CardwiseIcon
@@ -31,6 +34,7 @@ import cardwise.designsystem.theme.CardwiseTheme
 import cardwise.shared.generated.resources.Res
 import cardwise.shared.generated.resources.collection_error_message
 import cardwise.shared.generated.resources.collection_retry
+import coil3.compose.AsyncImage
 import org.jetbrains.compose.resources.stringResource
 
 /** White surface with border. Base for panels like the PricePanel. */
@@ -113,7 +117,11 @@ fun StatCard(
     }
 }
 
-/** Round avatar with initials, gradient and optional online dot. */
+/**
+ * Round avatar with initials, gradient and optional online dot.
+ *
+ * @param imageUrl the user's profile picture; it covers the initials once it is loaded
+ */
 @Composable
 fun Avatar(
     initials: String,
@@ -121,6 +129,7 @@ fun Avatar(
     size: Dp = 38.dp,
     gradient: List<Color> = AvatarGradients.Peach,
     online: Boolean = false,
+    imageUrl: String? = null,
 ) {
     val colors = CardwiseTheme.colors
     Box(modifier.size(size)) {
@@ -137,6 +146,9 @@ fun Avatar(
                 style = if (size >= 60.dp) CardwiseTheme.typography.title else CardwiseTheme.typography.labelStrong,
                 color = colors.surface,
             )
+            if (imageUrl != null) {
+                AsyncImage(imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
         }
         if (online) {
             Box(
@@ -157,10 +169,14 @@ object AvatarGradients {
     val Lilac = listOf(Color(0xFFC9B2FF), Color(0xFF7A5CE0))
 }
 
-/** A user's avatar: their initials, until users can upload a profile picture. */
+/**
+ * A user's avatar in a list: their profile picture, or their initials without one.
+ *
+ * @param imageUrl full address of the profile picture; null if the user has none
+ */
 @Composable
-fun UserAvatar(username: String) {
-    Avatar(initials = username.take(2).uppercase())
+fun UserAvatar(username: String, imageUrl: String?) {
+    Avatar(initials = username.take(2).uppercase(), imageUrl = imageUrl)
 }
 
 /**
@@ -193,9 +209,13 @@ fun PersonRow(
     }
 }
 
-/** Row of a menu inside a [Panel] without padding: icon, title and an arrow, e.g. "Profil bearbeiten  >". */
+/**
+ * Row of a menu inside a [Panel] without padding: icon, title and an arrow, e.g. "Profil bearbeiten  >".
+ *
+ * @param detail the current value in small under the title, e.g. the email address; null for none
+ */
 @Composable
-fun SettingsRow(title: String, icon: CardwiseIcon, onClick: () -> Unit) {
+fun SettingsRow(title: String, icon: CardwiseIcon, onClick: () -> Unit, detail: String? = null) {
     val colors = CardwiseTheme.colors
     Row(
         modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 15.dp),
@@ -203,7 +223,12 @@ fun SettingsRow(title: String, icon: CardwiseIcon, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconImage(icon, tint = colors.blue, size = 18.dp)
-        Text(title, style = CardwiseTheme.typography.labelStrong, color = colors.text, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = CardwiseTheme.typography.labelStrong, color = colors.text)
+            if (detail != null) {
+                Text(detail, style = CardwiseTheme.typography.caption, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
         IconImage(CardwiseIcon.ChevronRight, tint = colors.muted, size = 16.dp)
     }
 }

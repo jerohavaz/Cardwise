@@ -1,6 +1,7 @@
 package cardwise.profile
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -21,15 +23,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import cardwise.api.fileUrl
 import cardwise.api.generated.models.GetMeOutputBody
 import cardwise.designsystem.components.Avatar
 import cardwise.designsystem.components.AvatarGradients
-import cardwise.designsystem.components.BadgeTone
 import cardwise.designsystem.components.BottomSheet
 import cardwise.designsystem.components.ButtonVariant
-import cardwise.designsystem.components.CardwiseBadge
 import cardwise.designsystem.components.CardwiseButton
 import cardwise.designsystem.components.ErrorState
 import cardwise.designsystem.components.InfoBanner
@@ -54,12 +57,13 @@ import cardwise.shared.generated.resources.profile_logout_everywhere
 import cardwise.shared.generated.resources.profile_logout_everywhere_failed
 import cardwise.shared.generated.resources.profile_logout_message
 import cardwise.shared.generated.resources.profile_logout_title
+import cardwise.shared.generated.resources.profile_photo_title
 import cardwise.shared.generated.resources.profile_saved
 import cardwise.shared.generated.resources.profile_username
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The profile tab: who is signed in, their numbers, the way to change the profile and the email address,
+ * The profile tab: who is signed in, their numbers, the way to change the profile, the picture and the email address,
  * and signing out on this device or on all devices.
  *
  * @param logoutFailed signing out on all devices did not work, so the user is still signed in
@@ -68,6 +72,7 @@ import org.jetbrains.compose.resources.stringResource
 fun ProfileScreen(
     viewModel: ProfileViewModel,
     logoutFailed: Boolean,
+    onOpenPhoto: () -> Unit,
     onEdit: () -> Unit,
     onChangeEmail: () -> Unit,
     onLogout: () -> Unit,
@@ -93,12 +98,14 @@ fun ProfileScreen(
                 AnimatedVisibility(state.saved) {
                     InfoBanner(stringResource(Res.string.profile_saved), Modifier.padding(top = 16.dp))
                 }
-                Header(me)
+                Header(me, onOpenPhoto)
                 Stats(me)
                 Panel(Modifier.padding(top = 20.dp), contentPadding = 0.dp) {
                     SettingsRow(stringResource(Res.string.profile_edit), CardwiseIcon.Pencil, onEdit)
                     HorizontalDivider(color = CardwiseTheme.colors.line)
-                    SettingsRow(stringResource(Res.string.profile_email_title), CardwiseIcon.Mail, onChangeEmail)
+                    SettingsRow(stringResource(Res.string.profile_photo_title), CardwiseIcon.Camera, onOpenPhoto)
+                    HorizontalDivider(color = CardwiseTheme.colors.line)
+                    SettingsRow(stringResource(Res.string.profile_email_title), CardwiseIcon.Mail, onChangeEmail, detail = me.email)
                 }
                 CardwiseButton(
                     text = stringResource(Res.string.action_logout),
@@ -133,21 +140,30 @@ fun ProfileScreen(
     }
 }
 
-/** Avatar, name, email address, username and bio. */
+/** Profile picture, name, username and bio. A tap on the picture opens it in large. */
 @Composable
-private fun Header(me: GetMeOutputBody) {
+private fun Header(me: GetMeOutputBody, onOpenPhoto: () -> Unit) {
     val colors = CardwiseTheme.colors
     Column(Modifier.fillMaxWidth().padding(top = 32.dp, bottom = 21.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // Initials until users can upload a profile picture.
-        Avatar(initials = me.shownName.take(2).uppercase(), size = 88.dp, gradient = AvatarGradients.Blue)
+        Avatar(
+            initials = me.shownName.take(2).uppercase(),
+            size = 88.dp,
+            gradient = AvatarGradients.Blue,
+            imageUrl = me.avatarUrl?.let(::fileUrl),
+            modifier = Modifier.clip(CircleShape).clickable(
+                onClickLabel = stringResource(Res.string.profile_photo_title),
+                role = Role.Button,
+                onClick = onOpenPhoto,
+            ),
+        )
         Text(me.shownName, style = CardwiseTheme.typography.title, color = colors.text, modifier = Modifier.padding(top = 13.dp))
-        Text(me.email, style = CardwiseTheme.typography.label, color = colors.muted, modifier = Modifier.padding(top = 6.dp))
         // Without a display name the username is already the name above.
         if (me.displayName != null) {
-            CardwiseBadge(
+            Text(
                 stringResource(Res.string.profile_username, me.username.orEmpty()),
-                tone = BadgeTone.Blue,
-                modifier = Modifier.padding(top = 13.dp),
+                style = CardwiseTheme.typography.label,
+                color = colors.muted,
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
         me.bio?.let {

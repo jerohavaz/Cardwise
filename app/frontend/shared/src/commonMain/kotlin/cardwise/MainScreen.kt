@@ -55,6 +55,7 @@ import cardwise.pokedex.PokedexViewModel
 import cardwise.profile.EditProfileScreen
 import cardwise.profile.EmailChangeScreen
 import cardwise.profile.EmailChangeViewModel
+import cardwise.profile.ProfilePhotoScreen
 import cardwise.profile.ProfileScreen
 import cardwise.profile.ProfileViewModel
 import cardwise.scan.ScanScreen
@@ -76,7 +77,7 @@ import kotlin.math.sign
 private enum class CollectionPage { Overview, Scan, ManualAdd, Details }
 
 /** Pages of the profile tab. */
-private enum class ProfilePage { Overview, Edit, Email }
+private enum class ProfilePage { Overview, Edit, Photo, Email }
 
 /**
  * The app after sign-in: the selected tab with the navigation bar floating above it.
@@ -281,6 +282,7 @@ fun MainScreen(
                         me == null || profilePage == ProfilePage.Overview -> ProfileScreen(
                             viewModel = profile,
                             logoutFailed = logoutFailed,
+                            onOpenPhoto = { profilePage = ProfilePage.Photo },
                             onEdit = { profilePage = ProfilePage.Edit },
                             onChangeEmail = {
                                 emailChange.reset()
@@ -290,6 +292,7 @@ fun MainScreen(
                             onLogoutEverywhere = onLogoutEverywhere,
                         )
                         profilePage == ProfilePage.Edit -> EditProfileScreen(profile, me, onBack = { profilePage = ProfilePage.Overview })
+                        profilePage == ProfilePage.Photo -> ProfilePhotoScreen(profile, me, onBack = { profilePage = ProfilePage.Overview })
                         else -> EmailChangeScreen(
                             viewModel = emailChange,
                             currentEmail = me.email,

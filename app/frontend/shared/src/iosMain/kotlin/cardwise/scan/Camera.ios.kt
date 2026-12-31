@@ -149,8 +149,9 @@ private class PhotoCapture(private val onDone: (Result<ImageBitmap>) -> Unit) :
     }
 }
 
+/** Decodes a picture file and turns it the way its EXIF data says. */
 @OptIn(ExperimentalForeignApi::class)
-private fun NSData.toUprightBitmap(): ImageBitmap {
+internal fun NSData.toUprightBitmap(): ImageBitmap {
     val photo = UIImage.imageWithData(this) ?: error("Unreadable photo")
     val format = UIGraphicsImageRendererFormat.defaultFormat().apply { scale = 1.0 }
     val upright = UIGraphicsImageRenderer(size = photo.size, format = format).imageWithActions {

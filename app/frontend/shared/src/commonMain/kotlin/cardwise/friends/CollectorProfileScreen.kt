@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
+import cardwise.api.fileUrl
 import cardwise.api.generated.models.Profile
 import cardwise.card.CardThumbnail
 import cardwise.card.cardMeta
@@ -64,6 +65,7 @@ import cardwise.shared.generated.resources.manual_empty_message
 import cardwise.shared.generated.resources.manual_search_failed
 import cardwise.shared.generated.resources.pokedex_empty_title
 import cardwise.shared.generated.resources.pokedex_search_placeholder
+import cardwise.shared.generated.resources.profile_username
 import org.jetbrains.compose.resources.stringResource
 
 /** Another collector's profile: card counts, the friendship and, for a friend, the collection. */
@@ -124,7 +126,7 @@ fun CollectorProfileScreen(viewModel: CollectorProfileViewModel, userId: String,
     }
 }
 
-/** Banner with the avatar on its lower edge, then the username. */
+/** Banner with the avatar on its lower edge, then the name and the username. */
 @Composable
 private fun ProfileHeader(profile: Profile) {
     val colors = CardwiseTheme.colors
@@ -136,14 +138,28 @@ private fun ProfileHeader(profile: Profile) {
                     .height(100.dp)
                     .background(Brush.linearGradient(listOf(colors.heroGradientStart, colors.heroGradientEnd)), CardwiseTheme.shapes.xl),
             )
-            // Initials until users can upload a profile picture.
             Avatar(
                 initials = profile.username.take(2).uppercase(),
                 size = 88.dp,
+                imageUrl = profile.avatarUrl?.let(::fileUrl),
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = 56.dp),
             )
         }
-        Text(profile.username, style = CardwiseTheme.typography.title, color = colors.text, modifier = Modifier.padding(top = 13.dp))
+        Text(
+            profile.displayName ?: profile.username,
+            style = CardwiseTheme.typography.title,
+            color = colors.text,
+            modifier = Modifier.padding(top = 13.dp),
+        )
+        // Without a display name the username is already the name above.
+        if (profile.displayName != null) {
+            Text(
+                stringResource(Res.string.profile_username, profile.username),
+                style = CardwiseTheme.typography.label,
+                color = colors.muted,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 }
 

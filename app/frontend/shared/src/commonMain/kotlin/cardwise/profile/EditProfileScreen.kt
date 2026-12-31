@@ -33,9 +33,11 @@ import cardwise.shared.generated.resources.profile_discard_confirm
 import cardwise.shared.generated.resources.profile_discard_message
 import cardwise.shared.generated.resources.profile_discard_title
 import cardwise.shared.generated.resources.profile_display_name
+import cardwise.shared.generated.resources.profile_display_name_placeholder
 import cardwise.shared.generated.resources.profile_edit
 import cardwise.shared.generated.resources.profile_save
 import cardwise.shared.generated.resources.profile_save_failed
+import cardwise.shared.generated.resources.profile_username_hint
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -59,14 +61,21 @@ fun EditProfileScreen(viewModel: ProfileViewModel, me: GetMeOutputBody, onBack: 
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         BackHeader(title = stringResource(Res.string.profile_edit), onBack = back)
-        CardwiseTextField(
-            value = displayName,
-            // The backend takes the name on one line only; a pasted text may bring line breaks.
-            onValueChange = { displayName = limited(it.lines().joinToString(" "), MaxDisplayNameLength) },
-            label = stringResource(Res.string.profile_display_name),
-            // Without a display name the app shows the username.
-            placeholder = me.username.orEmpty(),
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            CardwiseTextField(
+                value = displayName,
+                // The backend takes the name on one line only; a pasted text may bring line breaks.
+                onValueChange = { displayName = limited(it.lines().joinToString(" "), MaxDisplayNameLength) },
+                label = stringResource(Res.string.profile_display_name),
+                placeholder = stringResource(Res.string.profile_display_name_placeholder),
+            )
+            // The form changes the display name only; the username stays the one friends search for.
+            Text(
+                stringResource(Res.string.profile_username_hint, me.username.orEmpty()),
+                style = CardwiseTheme.typography.caption,
+                color = CardwiseTheme.colors.muted,
+            )
+        }
         CardwiseTextArea(
             value = bio,
             onValueChange = { bio = limited(it, MaxBioLength) },

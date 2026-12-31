@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import cardwise.api.fileUrl
 import cardwise.api.generated.models.FriendRequest
 import cardwise.api.generated.models.SearchResult
 import cardwise.designsystem.components.ButtonVariant
@@ -123,7 +124,7 @@ private fun LazyListScope.friends(state: FriendsUiState, viewModel: FriendsViewM
                 PersonRow(
                     name = friend.username,
                     subtitle = stringResource(Res.string.friends_since, formatDate(friend.since)),
-                    avatar = { UserAvatar(friend.username) },
+                    avatar = { UserAvatar(friend.username, friend.avatarUrl?.let(::fileUrl)) },
                     onClick = { onOpen(friend.id) },
                 )
             }
@@ -165,7 +166,7 @@ private fun IncomingRow(request: FriendRequest, busy: Boolean, viewModel: Friend
     PersonRow(
         name = request.user.username,
         subtitle = stringResource(Res.string.friends_request_received),
-        avatar = { UserAvatar(request.user.username) },
+        avatar = { UserAvatar(request.user.username, request.user.avatarUrl?.let(::fileUrl)) },
         onClick = { onOpen(request.user.id) },
         trailing = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -190,7 +191,7 @@ private fun OutgoingRow(request: FriendRequest, busy: Boolean, viewModel: Friend
     PersonRow(
         name = request.user.username,
         subtitle = stringResource(Res.string.friends_request_sent),
-        avatar = { UserAvatar(request.user.username) },
+        avatar = { UserAvatar(request.user.username, request.user.avatarUrl?.let(::fileUrl)) },
         onClick = { onOpen(request.user.id) },
         trailing = {
             CardwiseButton(
@@ -213,7 +214,7 @@ private fun SearchRow(result: SearchResult, busy: Boolean, viewModel: FriendsVie
             SearchResult.Friendship.REQUEST_RECEIVED -> stringResource(Res.string.friends_request_received)
             else -> null
         },
-        avatar = { UserAvatar(result.username) },
+        avatar = { UserAvatar(result.username, result.avatarUrl?.let(::fileUrl)) },
         onClick = { onOpen(result.id) },
         trailing = {
             when {
