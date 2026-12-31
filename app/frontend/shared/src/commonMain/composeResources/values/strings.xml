@@ -270,5 +270,7 @@
     <string name="profile_username">@%1$s</string>
     <string name="profile_logout_title">Abmelden?</string>
     <string name="profile_logout_message">Du kannst dich jederzeit erneut anmelden.</string>
+    <string name="profile_logout_everywhere">Auf allen Geräten abmelden</string>
+    <string name="profile_logout_everywhere_failed">Abmelden auf allen Geräten hat nicht geklappt. Du bist weiterhin angemeldet.</string>
     <string name="action_logout">Abmelden</string>
 </resources>

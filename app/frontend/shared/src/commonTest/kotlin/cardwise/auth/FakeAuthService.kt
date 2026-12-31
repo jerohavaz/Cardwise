@@ -63,6 +63,8 @@ class FakeAuthService(
         pendingEmail = null
     }
 
+    override suspend fun logoutAll() = logout()
+
     companion object {
         const val Code = "123456"
         val TakenUsernames = setOf("taken", "admin", "cardwise")

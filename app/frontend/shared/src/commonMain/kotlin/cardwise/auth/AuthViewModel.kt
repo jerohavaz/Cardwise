@@ -23,6 +23,8 @@ data class AuthUiState(
     /** Seconds until "resend code" is possible again. */
     val resendSeconds: Int = 0,
     val signedInAs: String? = null,
+    /** Signing out on all devices did not work; the user is still signed in. */
+    val logoutFailed: Boolean = false,
 ) {
     val canSubmitEmail get() = !isBusy && isValidEmail(email)
     val canSubmitCode get() = !isBusy && code.length == CodeLength
@@ -121,10 +123,34 @@ class AuthViewModel(private val service: AuthService) : ViewModel() {
             } catch (_: Exception) {
                 // The local tokens are cleared anyway.
             }
-            countdown?.cancel()
-            challengeId = null
-            state = AuthUiState(step = AuthStep.Email)
+            showSignIn()
         }
+    }
+
+    /**
+     * Signs out on all devices. Unlike [logout] it needs the backend's answer:
+     * without it the other devices would stay signed in while the user thinks they are not.
+     */
+    fun logoutEverywhere() {
+        if (state.isBusy) return
+        state = state.copy(isBusy = true, logoutFailed = false)
+        viewModelScope.launch {
+            try {
+                service.logoutAll()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                state = state.copy(isBusy = false, logoutFailed = true)
+                return@launch
+            }
+            showSignIn()
+        }
+    }
+
+    private fun showSignIn() {
+        countdown?.cancel()
+        challengeId = null
+        state = AuthUiState(step = AuthStep.Email)
     }
 
     private suspend fun sendCode() {

@@ -44,8 +44,7 @@ fun App(store: TokenStore) {
                 AuthStep.SignedIn -> {
                     // Logout clears the state while this screen still fades out, so it keeps who was signed in.
                     val username = remember { state.signedInAs.orEmpty() }
-                    val email = remember { state.email }
-                    MainScreen(api, username, email, onLogout = auth::logout)
+                    MainScreen(api, username, state.logoutFailed, onLogout = auth::logout, onLogoutEverywhere = auth::logoutEverywhere)
                 }
             }
         }

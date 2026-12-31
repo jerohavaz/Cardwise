@@ -192,4 +192,29 @@ class AuthViewModelTest {
         assertEquals(AuthStep.Email, vm.state.step)
         assertNull(vm.state.error)
     }
+
+    @Test
+    fun logoutEverywhereEndsOnEmail() = runTest(dispatcher) {
+        val vm = AuthViewModel(fake(signedIn = true))
+        settle()
+
+        vm.logoutEverywhere()
+        settle()
+        assertEquals(AuthStep.Email, vm.state.step)
+    }
+
+    @Test
+    fun logoutEverywhereStaysSignedInIfBackendFails() = runTest(dispatcher) {
+        val failing = object : AuthService by fake(signedIn = true) {
+            override suspend fun logoutAll() = throw AuthException(AuthError.Network)
+        }
+        val vm = AuthViewModel(failing)
+        settle()
+
+        vm.logoutEverywhere()
+        settle()
+        assertEquals(AuthStep.SignedIn, vm.state.step)
+        assertTrue(vm.state.logoutFailed)
+        assertFalse(vm.state.isBusy)
+    }
 }

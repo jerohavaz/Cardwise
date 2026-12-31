@@ -23,6 +23,9 @@ interface AuthService {
 
     /** Ends the session on the backend and deletes the stored tokens. */
     suspend fun logout()
+
+    /** Ends the user's sessions on all devices and deletes the stored tokens. If it fails, the user stays signed in. */
+    suspend fun logoutAll()
 }
 
 data class CodeChallenge(
