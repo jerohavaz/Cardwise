@@ -41,9 +41,18 @@ import cardwise.api.generated.models.TradeOfferSummary
 import cardwise.api.generated.models.UpdateMeInputBody
 import cardwise.api.generated.models.VerifyInputBody
 import cardwise.api.generated.models.VerifyOutputBody
+import cardwise.ApiBaseUrl
 import cardwise.auth.TokenStore
+import io.ktor.client.call.body
 import io.ktor.client.plugins.auth.authProvider
 import io.ktor.client.plugins.auth.providers.BearerAuthProvider
+import io.ktor.client.request.put
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+
+/** Full address of a file the backend names by its path, e.g. a profile picture. */
+fun fileUrl(path: String): String = ApiBaseUrl.trimEnd('/') + path
 
 /** Most cards one catalog search returns (the backend's page limit). */
 const val CatalogPageSize = 100
@@ -55,7 +64,7 @@ const val CatalogPageSize = 100
  * @param baseUrl backend address ending with "/", e.g. "http://10.0.2.2:8080/"
  * @param store where the tokens are stored
  */
-class Api(baseUrl: String, private val store: TokenStore) {
+class Api(private val baseUrl: String, private val store: TokenStore) {
 
     private val client = createClient(baseUrl, store)
     private val auth = AuthenticationApi(baseUrl, client)
@@ -86,6 +95,19 @@ class Api(baseUrl: String, private val store: TokenStore) {
     /** Changes the display name and the bio; an empty text removes it. Returns the user as they are afterwards. */
     suspend fun updateProfile(displayName: String, bio: String): GetMeOutputBody =
         users.updateMe(UpdateMeInputBody(bio = bio, displayName = displayName)).body()
+
+    /** Uploads a JPEG file as the profile picture. Returns the user as they are afterwards. */
+    suspend fun uploadAvatar(jpeg: ByteArray): GetMeOutputBody =
+        // The generated call would send the file as JSON text.
+        client.put(baseUrl + "v1/users/me/avatar") {
+            contentType(ContentType.Image.JPEG)
+            setBody(jpeg)
+        }.body()
+
+    /** Removes the profile picture. */
+    suspend fun removeAvatar() {
+        users.deleteAvatar()
+    }
 
     /** Starts changing the email address: sends a 6-digit code to the current address. */
     suspend fun requestEmailChange(newEmail: String): EmailChangeOutputBody =
