@@ -217,4 +217,16 @@ class AuthViewModelTest {
         assertTrue(vm.state.logoutFailed)
         assertFalse(vm.state.isBusy)
     }
+
+    @Test
+    fun aChangedEmailLeadsToSignInWithTheNewAddress() = runTest(dispatcher) {
+        val vm = AuthViewModel(fake(signedIn = true))
+        settle()
+
+        vm.emailChanged("new@cardwise.app")
+        assertEquals(AuthStep.Email, vm.state.step)
+        assertEquals("new@cardwise.app", vm.state.email)
+        assertTrue(vm.state.emailChanged)
+        assertTrue(vm.state.canSubmitEmail)
+    }
 }
